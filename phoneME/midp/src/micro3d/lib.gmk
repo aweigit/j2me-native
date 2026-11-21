@@ -1,0 +1,6 @@
+# MascotCapsule V3 API and CLDC-compatible render pipeline.
+SUBSYSTEM_MEDIA_JAVA_FILES += $(wildcard $(SUBSYSTEM_DIR)/micro3d/classes/com/mascotcapsule/micro3d/v3/*.java) $(wildcard $(SUBSYSTEM_DIR)/micro3d/classes/ru/woesss/j2me/micro3d/*.java) $(wildcard $(SUBSYSTEM_DIR)/micro3d/classes/pm/micro3d/*.java)
+vpath % $(SUBSYSTEM_DIR)/micro3d/native
+SUBSYSTEM_MEDIA_NATIVE_FILES += pm_micro3d_bridge.c
+# Legacy MIDP builds do not discover C header dependencies automatically.
+$(OBJ_DIR)/pm_micro3d_bridge.o: $(SUBSYSTEM_DIR)/micro3d/native/pm_micro3d_client.h $(SUBSYSTEM_DIR)/m3g/native/pm_m3g_protocol.h

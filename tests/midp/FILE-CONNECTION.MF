@@ -1,0 +1,9 @@
+Manifest-Version: 1.0
+MIDlet-Name: FileConnection Smoke Test
+MIDlet-Version: 1.0.0
+MIDlet-Vendor: phoneME
+MIDlet-1: FileConnection Smoke Test,, FileConnectionSmoke
+MicroEdition-Profile: MIDP-2.0
+MicroEdition-Configuration: CLDC-1.1
+MIDlet-Permissions: javax.microedition.io.Connector.file.read, javax.microedition.io.Connector.file.write
+

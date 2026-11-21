@@ -1,0 +1,6 @@
+# JSR-184 API plus ARM32 client for the separate AArch64 GLES engine.
+SUBSYSTEM_MEDIA_JAVA_FILES += $(wildcard $(SUBSYSTEM_DIR)/m3g/classes/javax/microedition/m3g/*.java)
+vpath % $(SUBSYSTEM_DIR)/m3g/native
+SUBSYSTEM_MEDIA_NATIVE_FILES += pm_m3g_generated.c pm_m3g_graphics.c
+# This legacy build does not discover C header dependencies automatically.
+$(OBJ_DIR)/pm_m3g_generated.o: $(SUBSYSTEM_DIR)/m3g/native/pm_m3g_client.h $(SUBSYSTEM_DIR)/m3g/native/pm_m3g_protocol.h

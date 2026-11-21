@@ -1,0 +1,8 @@
+Manifest-Version: 1.0
+MIDlet-Name: M3G Performance Test
+MIDlet-Version: 1.0
+MIDlet-Vendor: phoneME TrimUI port
+MIDlet-1: M3G Performance Test,,M3GPerf
+MicroEdition-Configuration: CLDC-1.1
+MicroEdition-Profile: MIDP-2.0
+

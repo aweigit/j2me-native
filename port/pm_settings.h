@@ -1,0 +1,17 @@
+#ifndef PM_SETTINGS_H
+#define PM_SETTINGS_H
+#include <stddef.h>
+#define PM_PROPERTY_CAP 128
+#define PM_DEFAULT_PLATFORM "GenericMIDP"
+#define PM_DEFAULT_PROFILES "MIDP-2.0"
+#define PM_DEFAULT_CONFIGURATION "CLDC-1.1"
+#define PM_DEFAULT_ENCODING "UTF-8"
+typedef struct {
+    int english,menu_button;
+    char platform[PM_PROPERTY_CAP],profiles[PM_PROPERTY_CAP];
+    char configuration[PM_PROPERTY_CAP],encoding[PM_PROPERTY_CAP];
+} PMLauncherSettings;
+const char *pm_settings_locale(const PMLauncherSettings *settings);
+int pm_settings_load(const char *root,PMLauncherSettings *settings);
+int pm_settings_save(const char *root,const PMLauncherSettings *settings);
+#endif

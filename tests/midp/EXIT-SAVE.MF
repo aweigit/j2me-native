@@ -1,0 +1,8 @@
+Manifest-Version: 1.0
+MIDlet-Name: Exit Save Test
+MIDlet-Version: 1.0
+MIDlet-Vendor: phoneME TrimUI port
+MIDlet-1: Exit Save Test,,ExitSaveSmoke
+MicroEdition-Configuration: CLDC-1.1
+MicroEdition-Profile: MIDP-2.0
+
