@@ -441,8 +441,37 @@ void glTexSubImage2D(GLenum target,GLint level,GLint x,GLint y,GLsizei w,GLsizei
     }
     upload(it->second,x,y,w,h,format,type,src);
 }
-void glCompressedTexImage2D(GLenum,GLint,GLenum,GLsizei,GLsizei,GLint,GLsizei,const void *) {
-    error(GL_INVALID_ENUM);
+void glCompressedTexImage2D(GLenum target,GLint level,GLenum format,GLsizei w,GLsizei h,
+                            GLint border,GLsizei bytes,const void *data) {
+    if (target!=GL_TEXTURE_2D ||
+        (format!=GL_PALETTE8_RGB8_OES && format!=GL_PALETTE8_RGBA8_OES)) {
+        error(GL_INVALID_ENUM);
+        return;
+    }
+    // M3G uploads a 256-entry RGB/RGBA palette followed by tightly packed
+    // one-byte indices. Expand once, outside the triangle and pixel loops.
+    const unsigned channels=format==GL_PALETTE8_RGB8_OES ? 3 : 4;
+    const size_t count=textureDimensions(w,h) ? size_t(w)*h : 0;
+    if (level!=0 || border || w<=0 || h<=0 || !count || !data || bytes<0 ||
+        size_t(bytes)!=256*channels+count) {
+        error(GL_INVALID_VALUE);
+        return;
+    }
+    try {
+        Image image;
+        image.width=w;image.height=h;
+        image.format=channels==3 ? GL_RGB : GL_RGBA;
+        image.pixels.resize(count);
+        uint32_t palette[256];
+        const auto *src=static_cast<const unsigned char*>(data);
+        for (unsigned i=0;i<256;++i)
+            palette[i]=decodePixel(src+i*channels,image.format,GL_UNSIGNED_BYTE);
+        const auto *indices=src+256*channels;
+        for (size_t i=0;i<count;++i) image.pixels[i]=palette[indices[i]];
+        current->shared->textures[current->units[current->active].binding].levels[0]=std::move(image);
+    } catch (const std::bad_alloc &) {
+        error(GL_OUT_OF_MEMORY);
+    }
 }
 void glCopyTexImage2D(GLenum target,GLint level,GLenum format,GLint x,GLint y,GLsizei w,GLsizei h,GLint border) {
     glTexImage2D(target,level,format,w,h,border,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
