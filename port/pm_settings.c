@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "pm_settings.h"
+#include "pm_frame_pacer.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,6 +17,7 @@ const char *pm_settings_locale(const PMLauncherSettings *settings) {return setti
 int pm_settings_load(const char *root,PMLauncherSettings *settings) {
     char filename[PATH_MAX],line[512];int has_language=0,locale_english=0;
     memset(settings,0,sizeof(*settings));settings->menu_button=-1;
+    settings->frame_limit=PM_DEFAULT_FRAME_LIMIT;
     strcpy(settings->platform,PM_DEFAULT_PLATFORM);strcpy(settings->profiles,PM_DEFAULT_PROFILES);
     strcpy(settings->configuration,PM_DEFAULT_CONFIGURATION);strcpy(settings->encoding,PM_DEFAULT_ENCODING);
     if(snprintf(filename,sizeof(filename),"%s/launcher.ini",root)>=(int)sizeof(filename))return 0;
@@ -24,6 +26,7 @@ int pm_settings_load(const char *root,PMLauncherSettings *settings) {
         char *key=trim(line);if(*key=='#'||*key==';'||*key=='[')continue;
         char *value=strchr(key,'=');if(!value)continue;*value++=0;key=trim(key);value=trim(value);
         if(!strcmp(key,"language")){has_language=1;settings->english=!strcasecmp(value,"en")||!strcasecmp(value,"en_US");}
+        else if(!strcmp(key,"frame_limit"))settings->frame_limit=pm_frame_limit_parse(value);
         else if(!strcmp(key,"menu_button")){
             char *end;errno=0;long n=strtol(value,&end,10);
             if(end!=value&&!*end&&!errno&&n>=-1&&n<=255)settings->menu_button=(int)n;
@@ -42,6 +45,7 @@ int pm_settings_load(const char *root,PMLauncherSettings *settings) {
 int pm_settings_save(const char *root,const PMLauncherSettings *settings) {
     char filename[PATH_MAX],temporary[PATH_MAX];
     if(settings->menu_button<-1||settings->menu_button>255)return 0;
+    if(settings->frame_limit<0||settings->frame_limit>PM_MAX_FRAME_LIMIT)return 0;
     if(snprintf(filename,sizeof(filename),"%s/launcher.ini",root)>=(int)sizeof(filename)||
        snprintf(temporary,sizeof(temporary),"%s/.launcher-XXXXXX",root)>=(int)sizeof(temporary))return 0;
     const char *values[]={settings->platform,settings->profiles,settings->configuration,settings->encoding};
@@ -51,9 +55,10 @@ int pm_settings_save(const char *root,const PMLauncherSettings *settings) {
     int length=snprintf(contents,sizeof(contents),
         "# phoneME global configuration / 全局配置\nlanguage=%s\n"
         "# -1: automatic SDL Guide mapping / 自动识别\nmenu_button=%d\n"
+        "# VM screen submissions per second; 0 disables pacing / 0 关闭限帧\nframe_limit=%d\n"
         "microedition.platform=%s\nmicroedition.profiles=%s\n"
         "microedition.configuration=%s\nmicroedition.locale=%s\nmicroedition.encoding=%s\n",
-        settings->english?"en":"zh_CN",settings->menu_button,
+        settings->english?"en":"zh_CN",settings->menu_button,settings->frame_limit,
         *settings->platform?settings->platform:PM_DEFAULT_PLATFORM,
         *settings->profiles?settings->profiles:PM_DEFAULT_PROFILES,
         *settings->configuration?settings->configuration:PM_DEFAULT_CONFIGURATION,

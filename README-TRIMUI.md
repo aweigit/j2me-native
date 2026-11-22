@@ -172,6 +172,14 @@ phoneME 的授权与版权文件见 `phoneME/legal/`；包内 SDL2 和 zlib 来�
 
 全局属性实机回归见 `logs/global-properties-device.log`：中文和英文 UI 分别对应 Java locale `zh-CN` / `en-US`，平台 `GenericMIDP`、MIDP-2.0、CLDC-1.1、UTF-8 均与全局配置一致，默认中文 UTF-8 字节与 Reader 往返通过。
 
+### VM 画面限帧
+
+三个机型的 C 解释器、ARM 汇编解释器和 JIT 默认将 VM 屏幕提交限制为 60 FPS。在应用根目录的 `launcher.ini` 设置 `frame_limit=30` 可改为 30 FPS，`frame_limit=0` 关闭限帧；支持 1–120。修改后重新进入游戏生效，切换界面语言会保留该值。环境变量 `PHONEME_FPS` 优先，例如 `PHONEME_FPS=0 ./launch.sh` 可用于不限帧对照。
+
+限帧在 VM 提交完整屏幕之前等待，使用单调时钟并处理计时器信号中断。第一帧立即提交；绘制慢于上限时不额外等待，长暂停后不突发补帧。等待期间保留上一张完整画面供 SDL 显示。离屏 Image/M3G 绘制和后台 MIDI 合成不受这项限帧控制。
+
+《都市摩天楼》的纯 2D 安放位置界面会在循环末尾调用 `Thread.yield()`，没有主动睡眠，并将最近 8 帧耗时的整数平均值用作动画步长。Flip 上不限帧时实测每秒约 1100 次屏幕提交，时间步长容易截断为 0；提交限帧用于避免这种高速运行下的动画计时兼容问题。
+
 ### 游戏音频
 
 `Manager.createPlayer(InputStream, type)` 可读取 JAR 内音频，`type=null` 时按文件头识别。

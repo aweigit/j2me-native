@@ -10,6 +10,7 @@ typedef struct {
     int english,menu_button;
     char platform[PM_PROPERTY_CAP],profiles[PM_PROPERTY_CAP];
     char configuration[PM_PROPERTY_CAP],encoding[PM_PROPERTY_CAP];
+    int frame_limit;
 } PMLauncherSettings;
 const char *pm_settings_locale(const PMLauncherSettings *settings);
 int pm_settings_load(const char *root,PMLauncherSettings *settings);

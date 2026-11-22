@@ -49,6 +49,8 @@ Mini 的 SwiftShader 4.1.0.7 会把部分无纹理的 GLES 1.1 网格画黑。M3
 
 `device.sh` 配置 Mini 的固件库路径。工作区的 `mini-libs/` 是实机库的副本。默认 3D 后端使用固件提供的 `libEGL.so.1`、`libGLESv1_CM.so.1` 和 `libGLESv2.so.2`。游戏日志中的 `M3G GLES renderer=` 和 `MICRO3D GLES renderer=` 会记录实际后端。游戏默认堆为 32 MB，可通过 `PHONEME_HEAP_MB` 调整。
 
+VM 屏幕提交默认限制为 60 FPS。可在 `launcher.ini` 设置 `frame_limit=30`，或设为 `0` 关闭；环境变量 `PHONEME_FPS` 优先。修改后重新进入游戏生效。C 解释器、ARM 汇编解释器和 JIT 共用该机制，绘制慢于目标时不额外等待，离屏 M3G 绘制不受限帧控制。
+
 ### Mini CPU 3D 试用版
 
 `dist/phoneME-mini-software.zip` 提供原生 ARM32 CPU 光栅器。M3G 保留现有的场景图、动画和模型解析。Micro3D 将项目内置的四套着色逻辑直接在 CPU 上执行。两个 3D 子进程的 EGL/GLES 调用由包内代码处理，运行时无需加载 EGL/GLES 库。SDL2 继续使用 Mini 固件提供的显示和音频驱动。

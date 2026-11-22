@@ -16,6 +16,8 @@
 
 三个 VM 模式共用 SDL2 后台 MIDI 合成。前端提交曲目后继续处理画面和输入，音频回调从已合成的 PCM 区段取样。
 
+VM 屏幕提交默认限制为 60 FPS，避免《都市摩天楼》等游戏的 2D 界面因无限速刷新而出现整数计时停滞。可在 `launcher.ini` 设置 `frame_limit=30`，或设为 `0` 关闭；环境变量 `PHONEME_FPS` 优先。修改后重新进入游戏生效。三个 VM 模式共用该实现，离屏 M3G 绘制不受限帧控制。
+
 同时支持 AMR-NB 音效：OpenCORE AMR 解码器静态编入前端，转换为 PCM 后与 MIDI 等格式混音，无需额外安装 AMR 运行库。支持 `audio/amr` 和文件头自动识别；AMR-WB、3GP 容器暂不支持。构建脚本自动编译该依赖。
 
 JSR-184 和 MascotCapsule V3 分别由 `phoneme-m3g` 和 `phoneme-micro3d` 处理。两者直接链接 `libmali.so`（运行时 SONAME 为 `libmali.so.1`）。EGL 使用 DRM 设备创建 `gbm_device`，通过 `eglGetPlatformDisplayEXT(EGL_PLATFORM_GBM_KHR, gbm_device, NULL)` 获取显示连接。子进程离屏渲染，像素交回 VM 与 2D 内容合成。

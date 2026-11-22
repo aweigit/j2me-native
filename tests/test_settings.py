@@ -6,7 +6,7 @@ import tempfile
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 class Settings(C.Structure):
-    _fields_=[('english',C.c_int),('menu_button',C.c_int),('platform',C.c_char*128),('profiles',C.c_char*128),('configuration',C.c_char*128),('encoding',C.c_char*128)]
+    _fields_=[('english',C.c_int),('menu_button',C.c_int),('platform',C.c_char*128),('profiles',C.c_char*128),('configuration',C.c_char*128),('encoding',C.c_char*128),('frame_limit',C.c_int)]
 class SettingsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -25,6 +25,7 @@ class SettingsTests(unittest.TestCase):
         s=Settings(99,99)
         self.assertEqual(self.lib.pm_settings_load(bytes(self.root),C.byref(s)),1)
         self.assertEqual((s.english,s.menu_button),(0,-1))
+        self.assertEqual(s.frame_limit,60)
         self.assertEqual((s.platform,s.profiles,s.configuration,s.encoding),(b'GenericMIDP',b'MIDP-2.0',b'CLDC-1.1',b'UTF-8'))
     def test_language_persists_with_menu_override(self):
         s=Settings(1,13)
@@ -75,5 +76,17 @@ class SettingsTests(unittest.TestCase):
         self.lib.pm_settings_save(bytes(self.root),C.byref(s));self.assertIn('microedition.locale=zh-CN',filename.read_text())
         previous=filename.read_bytes();s.platform=b'bad\nlanguage=en'
         self.assertEqual(self.lib.pm_settings_save(bytes(self.root),C.byref(s)),0);self.assertEqual(filename.read_bytes(),previous)
+    def test_frame_limit_persists_across_language_switch(self):
+        filename=self.root/'launcher.ini'
+        for limit in [0,30,60,120]:
+            filename.write_text('frame_limit='+str(limit)+'\n')
+            s=Settings();self.assertEqual(self.lib.pm_settings_load(bytes(self.root),C.byref(s)),1)
+            self.assertEqual(s.frame_limit,limit);s.english=1
+            self.assertEqual(self.lib.pm_settings_save(bytes(self.root),C.byref(s)),1)
+            self.assertIn('frame_limit='+str(limit),filename.read_text())
+        for value in ['garbage','121','-1','999999999999999999999999','30oops','']:
+            filename.write_text('frame_limit='+value+'\n')
+            s=Settings();self.lib.pm_settings_load(bytes(self.root),C.byref(s));self.assertEqual(s.frame_limit,60)
+        s.frame_limit=121;self.assertEqual(self.lib.pm_settings_save(bytes(self.root),C.byref(s)),0)
 
 if __name__=='__main__':unittest.main(verbosity=2)

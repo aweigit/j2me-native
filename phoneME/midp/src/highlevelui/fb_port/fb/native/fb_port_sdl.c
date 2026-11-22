@@ -10,10 +10,12 @@
 #include <gxj_screen_buffer.h>
 #include <fbport_export.h>
 #include <trimui_bridge.h>
+#include <pm_frame_pacer.h>
 
 gxj_screen_buffer gxj_system_screen_buffer;
 static PMFrame *frame;
 static int keyboard_fd = -1, audio_fd = -1;
+static PMFramePacer pacer;
 
 int getKeyboardFd(void) { return keyboard_fd; }
 int getMouseFd(void) { return -1; }
@@ -37,6 +39,11 @@ void connectFrameBuffer(void) {
     }
     keyboard_fd = atoi(key); audio_fd = atoi(audio);
     fcntl(keyboard_fd, F_SETFL, O_NONBLOCK);
+    {
+        int fps=pm_frame_limit_parse(getenv("PHONEME_FPS"));
+        pm_frame_pacer_init(&pacer,fps);
+        fprintf(stderr,"MIDP_FRAME_LIMIT fps=%d\n",fps);
+    }
     fprintf(stderr, "phoneME: SDL2 bridge connected\n");
 }
 void initScreenBuffer(int width, int height) {
@@ -53,6 +60,9 @@ static void publish_screen(void) {
     unsigned w = gxj_system_screen_buffer.width;
     unsigned h = gxj_system_screen_buffer.height;
     if (!frame || !gxj_system_screen_buffer.pixelData || w > PM_MAX_WIDTH || h > PM_MAX_HEIGHT) return;
+    /* Wait before taking the seqlock, so the frontend can still copy the
+     * previous complete frame while the VM yields its CPU time. */
+    pm_frame_pacer_wait(&pacer);
     __atomic_add_fetch(&frame->sequence, 1, __ATOMIC_ACQ_REL);
     frame->width = w; frame->height = h;
     memcpy(frame->pixels, gxj_system_screen_buffer.pixelData, w*h*sizeof(uint16_t));
@@ -77,6 +87,7 @@ void clearScreen(void) {
 void finalizeFrameBuffer(void) {
     if(frame && frame != MAP_FAILED) munmap(frame,sizeof(PMFrame));
     frame = NULL;
+    pm_frame_pacer_init(&pacer,0);
     if(keyboard_fd>=0) close(keyboard_fd);
     if(audio_fd>=0) close(audio_fd);
     keyboard_fd = audio_fd = -1;

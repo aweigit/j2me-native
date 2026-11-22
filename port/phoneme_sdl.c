@@ -19,6 +19,7 @@
 #include "pm_audio.h"
 #include "pm_keys.h"
 #include "pm_sdl_input.h"
+#include "pm_settings.h"
 
 int pm_jar_main_class(const char *path,char *output,size_t capacity);
 static volatile sig_atomic_t stopping;
@@ -150,7 +151,13 @@ int main(int argc,char **argv) {
     /* Keep global properties independent of the per-game MIDP_HOME. */
     {
         char appdir[PATH_MAX];ssize_t n=readlink("/proc/self/exe",appdir,sizeof(appdir)-1);
-        if(n>0){appdir[n]=0;char *slash=strrchr(appdir,'/');if(slash){*slash=0;slash=strrchr(appdir,'/');if(slash){*slash=0;setenv("PHONEME_APP_DIR",appdir,1);}}}
+        if(n>0){appdir[n]=0;char *slash=strrchr(appdir,'/');if(slash){*slash=0;slash=strrchr(appdir,'/');if(slash){
+            PMLauncherSettings settings;char fps[16];
+            *slash=0;setenv("PHONEME_APP_DIR",appdir,1);
+            pm_settings_load(appdir,&settings);
+            snprintf(fps,sizeof(fps),"%d",settings.frame_limit);
+            setenv("PHONEME_FPS",fps,0);
+        }}}
     }
     pm_load_keys();
     signal(SIGINT,stop_handler); signal(SIGTERM,stop_handler); signal(SIGPIPE,SIG_IGN);

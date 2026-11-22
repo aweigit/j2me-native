@@ -39,6 +39,7 @@ vpath % $(FB_PORT_DIR)/native
 #
 ifeq ($(USE_TRIMUI),true)
 SUBSYSTEM_APP_NATIVE_FILES += fb_port_sdl.c
+$(OBJ_DIR)/fb_port_sdl.o: $(SUBSYSTEM_DIR)/../../../port/pm_frame_pacer.h
 else
 SUBSYSTEM_APP_NATIVE_FILES += fb_port.c
 endif
