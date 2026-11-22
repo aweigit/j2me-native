@@ -27,6 +27,8 @@ esac
 cp "$root/third_party/audio/TimGM6mb.sf2" "$pkg/lib/"
 cp "$root/third_party/audio/TimGM6mb-copyright.txt" "$pkg/legal/TimGM6mb-copyright.txt"
 cp "$root/third_party/audio/TinySoundFont-LICENSE" "$root/third_party/audio/minimp3-LICENSE" "$pkg/legal/"
+cp "$root/third_party/audio/opencore-amr-0.1.6/LICENSE" "$pkg/legal/OpenCORE-AMR-Apache-2.0.txt"
+cp "$root/third_party/audio/OPENCORE-AMR-UPSTREAM.txt" "$pkg/legal/"
 cp "$root/third_party/m3g-upstream/EPL-1.0.html" "$root/third_party/m3g-upstream/UPSTREAM.txt" "$pkg/legal/"
 cp "$root/third_party/micro3d-upstream/LICENSE" "$pkg/legal/Micro3D-Apache-2.0.txt"
 cp "$root/third_party/micro3d-upstream/UPSTREAM.txt" "$pkg/legal/Micro3D-UPSTREAM.txt"

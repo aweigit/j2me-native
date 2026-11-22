@@ -157,6 +157,7 @@ int main(int argc,char **argv) {
     if(SDL_Init(SDL_INIT_VIDEO|pm_sdl_input_flags())) {
         fprintf(stderr,"SDL init: %s\n",SDL_GetError()); goto done;
     }
+    pm_sdl_init_optional_controllers();
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY,"nearest");
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,"1");
 #ifdef PHONEME_MINI_INPUT

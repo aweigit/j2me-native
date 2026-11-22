@@ -35,6 +35,7 @@ final class SDLPlayer implements Player, VolumeControl, ToneControl {
                 if(data[0]=='M'&&data[1]=='T'&&data[2]=='h'&&data[3]=='d')type="audio/midi";
                 else if(data[0]=='R'&&data[1]=='I'&&data[2]=='F'&&data[3]=='F')type="audio/x-wav";
                 else if(data[0]=='O'&&data[1]=='g'&&data[2]=='g'&&data[3]=='S')type="audio/ogg";
+                else if(data.length>=6&&data[0]=='#'&&data[1]=='!'&&data[2]=='A'&&data[3]=='M'&&data[4]=='R'&&data[5]=='\n')type="audio/amr";
                 else if((data[0]=='I'&&data[1]=='D'&&data[2]=='3')||((data[0]&255)==255&&(data[1]&224)==224))type="audio/mpeg";
             }
         }

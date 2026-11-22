@@ -31,15 +31,17 @@ Mini 的启动器和游戏窗口均使用 640×480，SDL_CreateWindow 的 flags 
 | R2 | BACKSPACE | 无操作 | 数字 7 |
 | Menu/Guide | HOME | 帮助 | 暂停后销毁，保存退出 |
 
-Mini 内置按键通过 SDL_KEYDOWN/SDL_KEYUP 处理，不初始化游戏手柄子系统。游戏键值仍支持逐游戏配置；菜单键独立于映射。Select+Start 也可退出游戏。
+Mini 版本也适用于带 SDL2 游戏手柄的 ARM32 掌机。启动器和游戏前端自动探测手柄，优先通过 SDL GameController 映射处理，未映射设备使用原始 Joystick 按钮和方向帽，支持运行中插拔。没有手柄或固件 SDL2 不支持手柄时，自动回退到上表的 Mini 键盘映射。键盘输入始终保留，拔出手柄后无需重启。
+
+GameController 的 A/B、X/Y 按现有掌机丝印约定交换，L2/R2 通过扳机轴处理，Guide 键打开帮助或退出游戏。原始 Joystick 的按钮编号沿用 TrimUI/Flip 约定，不同设备可通过 SDL 的 `SDL_GAMECONTROLLERCONFIG` 环境变量提供映射；原始菜单按钮可用 `PHONEME_MENU_BUTTON` 指定编号。游戏键值仍支持逐游戏配置；菜单键独立于映射。Mini 的 HOME 键和 Select+Start 退出方式保留。日志中的 `SDL_INPUT` 记录手柄数量和不支持的子系统，便于排查。
 
 JAR 直接放到 `games/` 或其子目录。有 JAD 时放在 JAR 同目录，使用相同的文件主名，或在 JAD 的 `MIDlet-Jar-URL` 中填写本地 JAR 文件名。首次启动选择常用分辨率和按键，按 Start 保存并启动。配置保存在 `userdata/<游戏标识>/config.ini`，RMS 存档保存在同目录的 `appdb/`。活动游戏退出先调用 `pauseApp()`，再调用 `destroyApp(true)`，随后返回游戏库。无响应时超时终止。
 
 ## 模拟器架构
 
-`phoneme-launcher`、`phoneme-sdl` 和两个 3D 子进程均为 ARM32。启动器选择游戏并启动前端，前端启动三个机型共用的静态 `runMidlet`。画面通过 RGB565 共享内存传递，输入及 MMAPI 多媒体控制通过管道和共享区传递。SDL2 统一负责屏幕、键盘事件和音频。
+`phoneme-launcher`、`phoneme-sdl` 和两个 3D 子进程均为 ARM32。启动器选择游戏并启动前端，前端启动三个机型共用的静态 `runMidlet`。画面通过 RGB565 共享内存传递，输入及 MMAPI 多媒体控制通过管道和共享区传递。SDL2 统一负责屏幕、手柄与键盘事件和音频。
 
-Mini 启动器在内存中的 SDL 软件 renderer 上合成界面，再用单张 RGB565 流式纹理交给掌机 renderer 显示。音频输出为 48000 Hz、S16、单声道，每缓冲区 1024 个采样。SDL2 混合 MIDI、WAV、MP3、OGG 和提示音。MIDI 由后台线程分块合成为 PCM，单曲缓存上限 8 MiB，总预算 24 MiB。重复加载已完成缓存的曲目时可复用缓存。超过预算或后台合成不可用时实时合成。可通过 `SDL_AUDIO_OUTPUT` 和 `SDL_MIDI_CACHE` 日志查看输出参数与缓存行为。
+Mini 启动器在内存中的 SDL 软件 renderer 上合成界面，再用单张 RGB565 流式纹理交给掌机 renderer 显示。音频输出为 48000 Hz、S16、单声道，每缓冲区 1024 个采样。SDL2 混合 MIDI、WAV、MP3、OGG、AMR-NB 和提示音。AMR-NB 解码器静态编入前端，无需额外运行库；AMR-WB 和 3GP 容器暂不支持。MIDI 由后台线程分块合成为 PCM，单曲缓存上限 8 MiB，总预算 24 MiB。重复加载已完成缓存的曲目时可复用缓存。超过预算或后台合成不可用时实时合成。可通过 `SDL_AUDIO_OUTPUT` 和 `SDL_MIDI_CACHE` 日志查看输出参数与缓存行为。
 
 `phoneme-m3g` 和 `phoneme-micro3d` 分别处理 JSR-184 和 MascotCapsule V3。子进程通过本地 socket 和共享内存与 VM 通信。默认安装包使用固件的 SwiftShader EGL/GLES 软件库离屏渲染，两种引擎均已在实机通过自检。
 

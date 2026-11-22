@@ -11,6 +11,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include "pm_audio.h"
+#include "pm_amr.h"
 #include "pm_audio_bridge.h"
 #define TSF_IMPLEMENTATION
 #include "../third_party/audio/tsf.h"
@@ -276,6 +277,14 @@ static void read_midi_source(Voice *v,const char *path) {
 }
 static int load_voice(Voice *v,const char *path) {
     unsigned char magic[12];FILE *f=fopen(path,"rb");size_t n;if(!f)return 0;n=fread(magic,1,sizeof(magic),f);fclose(f);if(n<4)return 0;
+    if(n>=6&&!memcmp(magic,"#!AMR\n",6)) {
+        int16_t *pcm=NULL;uint32_t samples=0;
+        if(!pm_amr_decode(path,&pcm,&samples,PCM_LIMIT/(2u*(RATE/8000))))return 0;
+        int ok=convert_pcm(v,(Uint8*)pcm,samples*2,AUDIO_S16SYS,1,8000);
+        free(pcm);
+        fprintf(stderr,"SDL_MEDIA_FORMAT AMR-NB rate=8000 channels=1 samples=%u\n",samples);
+        return ok;
+    }
     if(!memcmp(magic,"MThd",4)) {
         read_midi_source(v,path);
         if(v->midi_source && idle_midi.pcm && v->midi_source_size==idle_midi.source_size &&

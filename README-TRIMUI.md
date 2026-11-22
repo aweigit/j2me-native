@@ -181,7 +181,9 @@ ToneControl 支持音符、休止、节奏、分辨率、音量、块和重复�
 
 ARM32 VM 只提交媒体数据和控制命令；AArch64 前端通过同一个 SDL2 音频回调混合最多 16 个播放器及提示音。
 MIDI 使用 TinySoundFont 和共享的 TimGM6mb 音色库。符合缓存预算的曲目由 SDL2 后台线程分块合成为 PCM。音频回调在预缓冲就绪后播放，并在跳转到尚在合成的位置时等待该段样本。关闭播放器会取消未完成的合成任务，完整的曲目缓存可供下一次加载复用。单曲上限为 8 MiB，缓存总预算为 24 MiB。超过预算或无法启动后台合成时使用实时合成。Brick、Flip 和 Mini 的三种 VM 模式共用这条音频路径。
-WAV 用 SDL2 解码，MP3 用 minimp3，OGG Vorbis 用 stb_vorbis；PCM 音效会预解码到内存。
+WAV 用 SDL2 解码，MP3 用 minimp3，OGG Vorbis 用 stb_vorbis，AMR-NB 用静态链接的 OpenCORE AMR 0.1.6；PCM 音效会预解码到内存。AMR-NB 支持标准 `#!AMR` 文件头、8 种语音码率、SID 和无数据帧，以 8000 Hz 单声道解码后转换到 SDL 输出频率，共用音量、循环、定位和混音。`audio/amr` 已列入 MMAPI 支持列表，`type=null` 也可自动识别。暂不支持 AMR-WB、3GP 容器和编码。
+
+`scripts/build-sdl.sh` 自动运行 `scripts/build-amr.sh`，用所选机型的交叉编译器从随项目提供的源码构建 AMR-NB 解码器，不需要掌机提供 AMR 动态库。C、ARM 汇编解释器和 JIT 共用前端实现。可用 `scripts/make-amr-fixture.py`（需宿主 OpenCORE AMR 编码库）重新生成原创测试音频。
 单个编码文件上限 8 MiB、单个 PCM 缓冲上限 32 MiB、全部 PCM 合计 64 MiB；不支持的文件或超限会抛 MediaException。
 `realize()` 只进入可访问元数据与控制的状态，不占用 SDL 播放通道；`prefetch()` 或 `start()` 才分配解码与播放资源，因而支持《钻石狂潮》这类一次初始化 21 段音频的游戏。16 通道上限只约束同时占有播放资源的播放器。
 暂停保留播放位置，deallocate 释放后可再次预取；游戏正常退出或 Menu/Guide 退出完成后关闭音频设备并删除该次运行的临时媒体文件。
@@ -190,10 +192,11 @@ WAV 用 SDL2 解码，MP3 用 minimp3，OGG Vorbis 用 stb_vorbis；PCM 音效�
 [TinySoundFont / TinyMidiLoader](https://github.com/schellingb/TinySoundFont)（MIT）、
 [minimp3](https://github.com/lieff/minimp3)（CC0）、
 [stb_vorbis](https://github.com/nothings/stb)（MIT / public domain）、
+[OpenCORE AMR](https://sourceforge.net/projects/opencore-amr/)（Apache-2.0，仅 AMR-NB 解码器）、
 [TimGM6mb](https://packages.debian.org/bookworm/timgm6mb-soundfont)（GPL-2）。
 原始音色库包位于 `downloads/timgm6mb-soundfont_1.3-5_all.deb`，运行包附带对应许可。
 
-音频测试 `tests/midp/AudioSmoke.java` 使用原创测试音频，覆盖四种格式、并发混音、暂停、定位、循环、静音、回调关闭、ToneControl、无效文件和初始化 21 个播放器后播放末尾 BGM 的场景。
+音频测试 `tests/midp/AudioSmoke.java` 使用原创测试音频，覆盖五种格式、并发混音、暂停、定位、循环、静音、回调关闭、ToneControl、无效文件和初始化 21 个播放器后播放末尾 BGM 的场景。`tests/amr_decoder.c` 另覆盖 AMR-NB 的全部语音模式、SID/无数据帧、损坏文件和解码大小上限。
 `tests/audio_backend.c` 可配合 ASan/UBSan 在 SDL dummy 音频设备下验证混音与释放；实机完整回归日志在 `logs/audio-full-runtime.log`，均通过；《宠物王国4》选择开启音乐后已验证 MIDI 合成与 SDL 输出，以及 Guide 退出，日志在 `logs/audio-pet4-music.log`。
 
 《钻石狂潮》音频修复：游戏会预先 realize 21 个 MIDI Player，旧实现提前占满 16 个通道，导致后面的 BGM 无法使用。

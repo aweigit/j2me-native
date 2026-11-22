@@ -1,6 +1,7 @@
 #ifndef PM_SDL_INPUT_H
 #define PM_SDL_INPUT_H
 #include <SDL.h>
+#include <stdio.h>
 #include <stdlib.h>
 static inline Uint32 pm_sdl_input_flags(void) {
 #ifdef PHONEME_MINI_INPUT
@@ -10,10 +11,19 @@ static inline Uint32 pm_sdl_input_flags(void) {
 #endif
 }
 static inline int pm_joystick_count(void) {
+    return SDL_WasInit(SDL_INIT_JOYSTICK) ? SDL_NumJoysticks() : 0;
+}
+static inline void pm_sdl_init_optional_controllers(void) {
 #ifdef PHONEME_MINI_INPUT
-    return 0;
-#else
-    return SDL_NumJoysticks();
+    /* Mini firmware may omit joystick support. Keep video and keyboard usable
+     * if either optional subsystem is unavailable on its SDL backend. */
+    if(SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER)<0) {
+        fprintf(stderr,"SDL_INPUT GameController unavailable: %s\n",SDL_GetError());
+        if(!SDL_WasInit(SDL_INIT_JOYSTICK) && SDL_InitSubSystem(SDL_INIT_JOYSTICK)<0)
+            fprintf(stderr,"SDL_INPUT Joystick unavailable: %s\n",SDL_GetError());
+        SDL_ClearError();
+    }
+    fprintf(stderr,"SDL_INPUT joysticks=%d fallback=mini-keyboard\n",pm_joystick_count());
 #endif
 }
 /* Brick face-button labels are opposite to SDL's Xbox-style names.

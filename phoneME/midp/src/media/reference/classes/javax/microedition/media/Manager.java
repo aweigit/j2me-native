@@ -490,7 +490,7 @@ public final class Manager {
     public static String[] getSupportedContentTypes(String protocol) {
         if ("device".equals(protocol)) return new String[]{"audio/x-tone-seq"};
         if (protocol != null && !protocol.equals("resource") && !protocol.equals("http") && !protocol.equals("device")) return new String[0];
-        return new String[]{"audio/midi","audio/x-midi","audio/x-wav","audio/wav","audio/mpeg","audio/mp3","audio/ogg","audio/x-tone-seq"};
+        return new String[]{"audio/midi","audio/x-midi","audio/x-wav","audio/wav","audio/mpeg","audio/mp3","audio/ogg","audio/amr","audio/x-tone-seq"};
     }
 
 

@@ -152,6 +152,7 @@ static void close_ui(void) {
 static int open_ui(void) {
     char fontpath[PATH_MAX];
     if(SDL_Init(SDL_INIT_VIDEO|pm_sdl_input_flags())||TTF_Init())goto fail;
+    pm_sdl_init_optional_controllers();
     IMG_Init(IMG_INIT_PNG);
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY,"linear");
     int window_width=UI_WIDTH,window_height=UI_HEIGHT;

@@ -16,6 +16,8 @@
 
 三个 VM 模式共用 SDL2 后台 MIDI 合成。前端提交曲目后继续处理画面和输入，音频回调从已合成的 PCM 区段取样。
 
+同时支持 AMR-NB 音效：OpenCORE AMR 解码器静态编入前端，转换为 PCM 后与 MIDI 等格式混音，无需额外安装 AMR 运行库。支持 `audio/amr` 和文件头自动识别；AMR-WB、3GP 容器暂不支持。构建脚本自动编译该依赖。
+
 JSR-184 和 MascotCapsule V3 分别由 `phoneme-m3g` 和 `phoneme-micro3d` 处理。两者直接链接 `libmali.so`（运行时 SONAME 为 `libmali.so.1`）。EGL 使用 DRM 设备创建 `gbm_device`，通过 `eglGetPlatformDisplayEXT(EGL_PLATFORM_GBM_KHR, gbm_device, NULL)` 获取显示连接。子进程离屏渲染，像素交回 VM 与 2D 内容合成。
 
 `device.sh` 是 Flip 专用启动配置，`launch.sh` 与 `self-test.sh` 自动读取它：SDL2 使用 KMSDRM、OpenGL ES 2 渲染器及系统 `/usr/lib/libmali.so`。不替换系统驱动。M3G 的旧版数学实现使用兼容编译选项 `-fno-strict-aliasing -ffp-contract=off`，避免新工具链下的别名与浮点优化改变结果。默认 3D DRM 节点为 `/dev/dri/card0`，失败后尝试 `/dev/dri/renderD128`，可通过 `PHONEME_DRM_DEVICE` 指定。
