@@ -178,7 +178,7 @@ phoneME 的授权与版权文件见 `phoneME/legal/`；包内 SDL2 和 zlib 来�
 ToneControl 支持音符、休止、节奏、分辨率、音量、块和重复。
 
 ARM32 VM 只提交媒体数据和控制命令；AArch64 前端通过同一个 SDL2 音频回调混合最多 16 个播放器及提示音。
-MIDI 使用 TinySoundFont 和共享的 TimGM6mb 音色库。加载时将符合缓存预算的曲目合成为 PCM，播放和循环时直接读取样本。单曲缓存上限为 8 MiB，加载 MIDI 时以 24 MiB 为 PCM 总预算，超出预算或分配失败时回退到实时合成。再次加载刚关闭的相同曲目时可复用 PCM 缓存。Brick、Flip 和 Mini 使用同一策略。
+MIDI 使用 TinySoundFont 和共享的 TimGM6mb 音色库。符合缓存预算的曲目由 SDL2 后台线程分块合成为 PCM。音频回调在预缓冲就绪后播放，并在跳转到尚在合成的位置时等待该段样本。关闭播放器会取消未完成的合成任务，完整的曲目缓存可供下一次加载复用。单曲上限为 8 MiB，缓存总预算为 24 MiB。超过预算或无法启动后台合成时使用实时合成。Brick、Flip 和 Mini 的三种 VM 模式共用这条音频路径。
 WAV 用 SDL2 解码，MP3 用 minimp3，OGG Vorbis 用 stb_vorbis；PCM 音效会预解码到内存。
 单个编码文件上限 8 MiB、单个 PCM 缓冲上限 32 MiB、全部 PCM 合计 64 MiB；不支持的文件或超限会抛 MediaException。
 `realize()` 只进入可访问元数据与控制的状态，不占用 SDL 播放通道；`prefetch()` 或 `start()` 才分配解码与播放资源，因而支持《钻石狂潮》这类一次初始化 21 段音频的游戏。16 通道上限只约束同时占有播放资源的播放器。

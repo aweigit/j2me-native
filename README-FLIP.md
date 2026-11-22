@@ -14,6 +14,8 @@
 
 `phoneme-launcher` 管理游戏库及配置，启动 `phoneme-sdl` 和 ARM32 静态 `runMidlet`。后者运行 CLDC 1.1 / MIDP 2.0。Flip 的 SDL2 前端和两个 3D 子进程为 AArch64。SDL2 负责屏幕、GameController 输入和音频，VM 与前端通过共享内存和管道交换 RGB565 画面、输入、音频数据与控制事件。
 
+三个 VM 模式共用 SDL2 后台 MIDI 合成。前端提交曲目后继续处理画面和输入，音频回调从已合成的 PCM 区段取样。
+
 JSR-184 和 MascotCapsule V3 分别由 `phoneme-m3g` 和 `phoneme-micro3d` 处理。两者直接链接 `libmali.so`（运行时 SONAME 为 `libmali.so.1`）。EGL 使用 DRM 设备创建 `gbm_device`，通过 `eglGetPlatformDisplayEXT(EGL_PLATFORM_GBM_KHR, gbm_device, NULL)` 获取显示连接。子进程离屏渲染，像素交回 VM 与 2D 内容合成。
 
 `device.sh` 是 Flip 专用启动配置，`launch.sh` 与 `self-test.sh` 自动读取它：SDL2 使用 KMSDRM、OpenGL ES 2 渲染器及系统 `/usr/lib/libmali.so`。不替换系统驱动。M3G 的旧版数学实现使用兼容编译选项 `-fno-strict-aliasing -ffp-contract=off`，避免新工具链下的别名与浮点优化改变结果。默认 3D DRM 节点为 `/dev/dri/card0`，失败后尝试 `/dev/dri/renderD128`，可通过 `PHONEME_DRM_DEVICE` 指定。

@@ -39,7 +39,7 @@ JAR 直接放到 `games/` 或其子目录。有 JAD 时放在 JAR 同目录，�
 
 `phoneme-launcher`、`phoneme-sdl` 和两个 3D 子进程均为 ARM32。启动器选择游戏并启动前端，前端启动三个机型共用的静态 `runMidlet`。画面通过 RGB565 共享内存传递，输入及 MMAPI 多媒体控制通过管道和共享区传递。SDL2 统一负责屏幕、键盘事件和音频。
 
-Mini 启动器在内存中的 SDL 软件 renderer 上合成界面，再用单张 RGB565 流式纹理交给掌机 renderer 显示。音频输出为 48000 Hz、S16、单声道，每缓冲区 1024 个采样。SDL2 混合 MIDI、WAV、MP3、OGG 和提示音。MIDI 可在加载时预合成为 PCM，单曲缓存上限 8 MiB，加载时总预算为 24 MiB。重复加载刚关闭的相同曲目可复用缓存。超过预算或分配失败时实时合成。可通过 `SDL_AUDIO_OUTPUT` 和 `SDL_MIDI_CACHE` 日志查看输出参数与缓存行为。
+Mini 启动器在内存中的 SDL 软件 renderer 上合成界面，再用单张 RGB565 流式纹理交给掌机 renderer 显示。音频输出为 48000 Hz、S16、单声道，每缓冲区 1024 个采样。SDL2 混合 MIDI、WAV、MP3、OGG 和提示音。MIDI 由后台线程分块合成为 PCM，单曲缓存上限 8 MiB，总预算 24 MiB。重复加载已完成缓存的曲目时可复用缓存。超过预算或后台合成不可用时实时合成。可通过 `SDL_AUDIO_OUTPUT` 和 `SDL_MIDI_CACHE` 日志查看输出参数与缓存行为。
 
 `phoneme-m3g` 和 `phoneme-micro3d` 分别处理 JSR-184 和 MascotCapsule V3。子进程通过本地 socket 和共享内存与 VM 通信。默认安装包使用固件的 SwiftShader EGL/GLES 软件库离屏渲染，两种引擎均已在实机通过自检。
 

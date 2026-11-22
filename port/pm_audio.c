@@ -25,9 +25,22 @@
 #define PCM_LIMIT (32u*1024*1024)
 #define TOTAL_LIMIT (64u*1024*1024)
 #define MIDI_SOURCE_LIMIT (256u*1024)
+#define MIDI_CHUNK 2048u
+#define MIDI_PREBUFFER (4u * PM_AUDIO_SAMPLES)
+typedef struct MidiJob {
+    struct MidiJob *next;
+    int16_t *pcm;
+    tsf *synth;
+    tml_message *midi, *event;
+    uint32_t frames, ready;
+    int busy, cancelled;
+} MidiJob;
+
 typedef struct {
     int16_t *pcm; uint32_t frames,position; int playing,loops,volume;uint32_t peak;int reported;
     tsf *synth; tml_message *midi,*event;
+    MidiJob *job;
+    int buffering;
     unsigned char *midi_source;
     size_t midi_source_size;
 } Voice;
@@ -45,6 +58,11 @@ static PMAudioBridge *bridge;
 static char directory[512];
 static tsf *font;
 static size_t pcm_bytes;
+static SDL_Thread *midi_thread;
+static SDL_mutex *midi_lock;
+static SDL_cond *midi_changed;
+static MidiJob *midi_head, *midi_tail;
+static int midi_stopping;
 static unsigned tone_left,tone_length,tone_phase,tone_frequency,tone_volume;
 static void midi_event(tsf *f,tml_message *m) {
     switch(m->type) {
@@ -57,6 +75,7 @@ static void midi_event(tsf *f,tml_message *m) {
 }
 static void rewind_voice(Voice *v,uint32_t pos) {
     v->position=pos;
+    v->buffering=v->job!=NULL;
     if(v->synth){
         tsf_reset(v->synth);
         for(int ch=0;ch<16;ch++)tsf_channel_set_presetnumber(v->synth,ch,0,ch==9);
@@ -77,6 +96,16 @@ static void audio_callback(void *unused,Uint8 *stream,int length) {
                     else{v->playing=0;__atomic_store_n(&bridge->slots[id].status,2,__ATOMIC_RELEASE);break;}
                 }
                 int count=n-filled;if((uint32_t)count>v->frames-v->position)count=v->frames-v->position;
+                if(v->job) {
+                    uint32_t ready=__atomic_load_n(&v->job->ready,__ATOMIC_ACQUIRE);
+                    uint32_t available=ready>v->position?ready-v->position:0;
+                    if(!available || (v->buffering && available<MIDI_PREBUFFER && ready<v->frames)){
+                        v->buffering=1;
+                        break;
+                    }
+                    v->buffering=0;
+                    if((uint32_t)count>available)count=available;
+                }
                 if(v->synth) {
                     while(v->event&&(uint64_t)v->event->time*RATE/1000<=v->position){midi_event(v->synth,v->event);v->event=v->event->next;}
                     if(v->event){uint32_t next=(uint64_t)v->event->time*RATE/1000;if(next>v->position&&next-v->position<(uint32_t)count)count=next-v->position;}
@@ -96,7 +125,82 @@ static void audio_callback(void *unused,Uint8 *stream,int length) {
         }
     }
 }
+/* The queue is frontend/worker only. The callback sees just the published
+ * PCM prefix and never waits for a synthesizer or takes the queue lock. */
+static void enqueue_midi(MidiJob *job) {
+    job->next=NULL;
+    if(midi_tail)midi_tail->next=job;
+    else midi_head=job;
+    midi_tail=job;
+}
+
+static void render_midi_chunk(MidiJob *job,uint32_t pos,uint32_t end) {
+    while(pos<end){
+        while(job->event&&(uint64_t)job->event->time*RATE/1000<=pos){
+            midi_event(job->synth,job->event);
+            job->event=job->event->next;
+        }
+        uint32_t count=end-pos;if(count>64)count=64;
+        if(job->event){
+            uint32_t next=(uint64_t)job->event->time*RATE/1000;
+            if(next>pos&&next-pos<count)count=next-pos;
+        }
+        tsf_render_short(job->synth,job->pcm+pos,count,0);
+        pos+=count;
+    }
+}
+
+static int midi_worker(void *unused) {
+    (void)unused;
+    SDL_LockMutex(midi_lock);
+    while(!midi_stopping){
+        if(!midi_head){
+            SDL_CondWait(midi_changed,midi_lock);
+            continue;
+        }
+        MidiJob *job=midi_head;
+        midi_head=job->next;
+        if(!midi_head)midi_tail=NULL;
+        job->busy=1;
+        SDL_UnlockMutex(midi_lock);
+        uint32_t pos=__atomic_load_n(&job->ready,__ATOMIC_RELAXED);
+        uint32_t end=pos+MIDI_CHUNK;
+        if(end>job->frames)end=job->frames;
+        render_midi_chunk(job,pos,end);
+        __atomic_store_n(&job->ready,end,__ATOMIC_RELEASE);
+        SDL_LockMutex(midi_lock);
+        if(end<job->frames&&!job->cancelled)enqueue_midi(job);
+        job->busy=0;
+        if(job->cancelled)SDL_CondBroadcast(midi_changed);
+    }
+    SDL_UnlockMutex(midi_lock);
+    return 0;
+}
+
+static void finish_midi(Voice *v) {
+    MidiJob *job=v->job;
+    if(!job)return;
+    SDL_LockMutex(midi_lock);
+    job->cancelled=1;
+    MidiJob *prev=NULL;
+    for(MidiJob *queued=midi_head;queued;queued=queued->next){
+        if(queued==job){
+            if(prev)prev->next=job->next;
+            else midi_head=job->next;
+            if(midi_tail==job)midi_tail=prev;
+            break;
+        }
+        prev=queued;
+    }
+    while(job->busy)SDL_CondWait(midi_changed,midi_lock);
+    SDL_UnlockMutex(midi_lock);
+    tsf_close(job->synth);tml_free(job->midi);
+    free(job);
+    v->job=NULL;
+}
+
 static void free_voice(Voice *v) {
+    finish_midi(v);
     if(v->pcm){pcm_bytes-=v->frames*2u;free(v->pcm);}
     if(v->synth)tsf_close(v->synth);
     if(v->midi)tml_free(v->midi);
@@ -110,7 +214,8 @@ static void discard_idle_midi(void) {
     memset(&idle_midi,0,sizeof(idle_midi));
 }
 static void close_voice(Voice *v) {
-    if(v->pcm&&v->midi_source){
+    if(v->job && __atomic_load_n(&v->job->ready,__ATOMIC_ACQUIRE)==v->frames)finish_midi(v);
+    if(!v->job&&v->pcm&&v->midi_source){
         discard_idle_midi();
         idle_midi.pcm=v->pcm;
         idle_midi.frames=v->frames;
@@ -138,21 +243,21 @@ static int convert_pcm(Voice *v,const void *src,uint32_t bytes,SDL_AudioFormat f
 static void cache_midi(Voice *v) {
     uint64_t bytes=(uint64_t)v->frames*2;
     if(bytes<=8u*1024*1024 && pcm_bytes+bytes>24u*1024*1024)discard_idle_midi();
-    if(bytes>8u*1024*1024 || pcm_bytes+bytes>24u*1024*1024){
+    if(!midi_thread || bytes>8u*1024*1024 || pcm_bytes+bytes>24u*1024*1024){
         fprintf(stderr,"SDL_MIDI_CACHE fallback=streaming bytes=%llu\n",(unsigned long long)bytes);return;
     }
-    int16_t *pcm=malloc((size_t)bytes);
-    if(!pcm){fprintf(stderr,"SDL_MIDI_CACHE fallback=allocation\n");return;}
-    uint32_t pos=0;
-    while(pos<v->frames){
-        while(v->event&&(uint64_t)v->event->time*RATE/1000<=pos){midi_event(v->synth,v->event);v->event=v->event->next;}
-        uint32_t count=v->frames-pos;if(count>64)count=64;
-        if(v->event){uint32_t next=(uint64_t)v->event->time*RATE/1000;if(next>pos&&next-pos<count)count=next-pos;}
-        tsf_render_short(v->synth,pcm+pos,count,0);pos+=count;
-    }
-    tsf_close(v->synth);v->synth=NULL;tml_free(v->midi);v->midi=v->event=NULL;
-    v->pcm=pcm;pcm_bytes+=(size_t)bytes;v->position=0;
-    fprintf(stderr,"SDL_MIDI_CACHE ready frames=%u bytes=%llu\n",v->frames,(unsigned long long)bytes);
+    MidiJob *job=calloc(1,sizeof(*job));
+    if(job)job->pcm=malloc((size_t)bytes);
+    if(!job||!job->pcm){free(job);fprintf(stderr,"SDL_MIDI_CACHE fallback=allocation\n");return;}
+    job->synth=v->synth;job->midi=v->midi;job->event=v->event;job->frames=v->frames;
+    v->synth=NULL;v->midi=v->event=NULL;
+    v->job=job;v->pcm=job->pcm;v->buffering=1;
+    pcm_bytes+=(size_t)bytes;
+    SDL_LockMutex(midi_lock);
+    enqueue_midi(job);
+    SDL_CondSignal(midi_changed);
+    SDL_UnlockMutex(midi_lock);
+    fprintf(stderr,"SDL_MIDI_CACHE queued frames=%u bytes=%llu\n",v->frames,(unsigned long long)bytes);
 }
 static void read_midi_source(Voice *v,const char *path) {
     FILE *file=fopen(path,"rb");
@@ -225,6 +330,10 @@ int pm_audio_init(void) {
     SDL_AudioSpec want;SDL_zero(want);want.freq=RATE;want.format=PM_AUDIO_FORMAT;want.channels=PM_AUDIO_CHANNELS;want.samples=PM_AUDIO_SAMPLES;want.callback=audio_callback;
     if(SDL_InitSubSystem(SDL_INIT_AUDIO)==0)device=SDL_OpenAudioDevice(NULL,0,&want,NULL,0);
     if(device){
+        midi_stopping=0;
+        midi_lock=SDL_CreateMutex();
+        midi_changed=SDL_CreateCond();
+        if(midi_lock&&midi_changed)midi_thread=SDL_CreateThread(midi_worker,"phoneME MIDI",NULL);
         fprintf(stderr,"SDL_AUDIO_OUTPUT rate=%d format=0x%x channels=%d samples=%d\n",RATE,PM_AUDIO_FORMAT,PM_AUDIO_CHANNELS,PM_AUDIO_SAMPLES);
         SDL_PauseAudioDevice(device,0);
     }
@@ -238,13 +347,15 @@ void pm_audio_poll(void) {
         if(seq==__atomic_load_n(&s->ack,__ATOMIC_ACQUIRE))continue;
         Voice *v=&voices[id];int result=-1;
         if(s->operation==PM_AUDIO_LOAD) {
-            Voice loaded={0};char path[600];snprintf(path,sizeof(path),"%s/%d.media",directory,id+1);
+            Voice loaded={0}, old={0};char path[600];snprintf(path,sizeof(path),"%s/%d.media",directory,id+1);
             int ok=device&&load_voice(&loaded,path);unlink(path);
             if(device)SDL_LockAudioDevice(device);
-            if(ok){free_voice(v);*v=loaded;v->volume=100;s->duration=(uint64_t)v->frames*1000/RATE;s->position=0;s->status=0;result=0;fprintf(stderr,"SDL_MEDIA_LOADED id=%d duration=%dms\n",id+1,s->duration);}
+            if(ok){old=*v;*v=loaded;v->volume=100;s->duration=(uint64_t)v->frames*1000/RATE;s->position=0;s->status=0;result=0;fprintf(stderr,"SDL_MEDIA_LOADED id=%d duration=%dms\n",id+1,s->duration);}
             else{free_voice(&loaded);fprintf(stderr,"SDL_MEDIA_ERROR id=%d unsupported or invalid media\n",id+1);}
             if(device)SDL_UnlockAudioDevice(device);
+            free_voice(&old);
         } else {
+            Voice old={0};
             if(device)SDL_LockAudioDevice(device);
             if(v->frames||s->operation==PM_AUDIO_CLOSE) {
                 result=0;
@@ -253,11 +364,12 @@ void pm_audio_poll(void) {
                 case PM_AUDIO_STOP:v->playing=0;__atomic_store_n(&s->status,0,__ATOMIC_RELEASE);break;
                 case PM_AUDIO_SEEK:{uint64_t pos=s->argument<0?0:(uint64_t)s->argument*RATE/1000;if(pos>v->frames)pos=v->frames;rewind_voice(v,(uint32_t)pos);s->position=pos*1000/RATE;result=s->position;break;}
                 case PM_AUDIO_VOLUME:v->volume=s->argument<0?0:s->argument>100?100:s->argument;break;
-                case PM_AUDIO_CLOSE:close_voice(v);s->status=0;s->position=0;s->duration=0;break;
+                case PM_AUDIO_CLOSE:old=*v;memset(v,0,sizeof(*v));s->status=0;s->position=0;s->duration=0;break;
                 default:result=-1;
                 }
             }
             if(device)SDL_UnlockAudioDevice(device);
+            if(s->operation==PM_AUDIO_CLOSE)close_voice(&old);
         }
         s->result=result;__atomic_store_n(&s->ack,seq,__ATOMIC_RELEASE);
     }
@@ -273,6 +385,17 @@ void pm_audio_close(void) {
     if(device)SDL_CloseAudioDevice(device);
     device=0;
     for(int i=0;i<PM_AUDIO_SLOTS;i++){free_voice(&voices[i]);if(directory[0]){char p[600];snprintf(p,sizeof(p),"%s/%d.media",directory,i+1);unlink(p);}}
+    if(midi_thread){
+        SDL_LockMutex(midi_lock);
+        midi_stopping=1;
+        SDL_CondSignal(midi_changed);
+        SDL_UnlockMutex(midi_lock);
+        SDL_WaitThread(midi_thread,NULL);
+        midi_thread=NULL;
+    }
+    if(midi_changed)SDL_DestroyCond(midi_changed);
+    if(midi_lock)SDL_DestroyMutex(midi_lock);
+    midi_changed=NULL;midi_lock=NULL;
     discard_idle_midi();
     if(font)tsf_close(font);
     font=NULL;

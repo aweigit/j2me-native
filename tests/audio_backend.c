@@ -8,6 +8,11 @@ int main(void){
     for(int i=0;i<4;i++){
         char path[512];Voice loaded={0};snprintf(path,sizeof(path),"tests/audio/%s",files[i]);assert(load_voice(&loaded,path));assert(loaded.frames>0);loaded.volume=100;loaded.loops=1;loaded.playing=1;voices[i]=loaded;
     }
+    MidiJob *job=voices[2].job;assert(job);
+    uint32_t deadline=SDL_GetTicks()+5000;
+    while(__atomic_load_n(&job->ready,__ATOMIC_ACQUIRE)<job->frames &&
+          !SDL_TICKS_PASSED(SDL_GetTicks(),deadline))SDL_Delay(1);
+    assert(__atomic_load_n(&job->ready,__ATOMIC_ACQUIRE)==job->frames);
     int16_t samples[1024];for(int j=0;j<30;j++)audio_callback(NULL,(Uint8*)samples,sizeof(samples));
     for(int i=0;i<4;i++)assert(voices[i].peak>0);
     for(int i=0;i<4;i++){
@@ -16,6 +21,6 @@ int main(void){
     }
     for(int i=0;i<1000;i++)audio_callback(NULL,(Uint8*)samples,sizeof(samples));
     for(int i=0;i<4;i++){assert(bridge->slots[i].status==2);assert(rpc(i,PM_AUDIO_CLOSE,0)==0);}
-    assert(pcm_bytes==0);
-    pm_audio_close();SDL_Quit();puts("AUDIO_BACKEND_OK");return 0;
+    pm_audio_close();assert(pcm_bytes==0);
+    SDL_Quit();puts("AUDIO_BACKEND_OK");return 0;
 }

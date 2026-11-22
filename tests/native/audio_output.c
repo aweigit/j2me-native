@@ -17,8 +17,12 @@ int main(void){
  tml_message *fixture=tml_load_filename("tests/audio/tone.mid");assert(fixture);
  unsigned duration=0;tml_get_info(fixture,NULL,NULL,NULL,NULL,&duration);tml_free(fixture);
  assert(load_voice(v,"tests/audio/tone.mid"));
- assert(v->pcm&&!v->synth&&!v->midi);
+ assert(v->pcm&&v->job&&!v->synth&&!v->midi);
  assert(v->frames==(uint64_t)(duration+300)*RATE/1000);
+ uint32_t deadline=SDL_GetTicks()+5000;
+ while(__atomic_load_n(&v->job->ready,__ATOMIC_ACQUIRE)<v->frames &&
+       !SDL_TICKS_PASSED(SDL_GetTicks(),deadline))SDL_Delay(1);
+ assert(__atomic_load_n(&v->job->ready,__ATOMIC_ACQUIRE)==v->frames);
  v->position=v->frames-10;v->volume=100;v->playing=1;v->loops=2;
  int16_t midi[4096*PM_AUDIO_CHANNELS];audio_callback(NULL,(Uint8*)midi,sizeof(midi));
  assert(v->loops==1&&v->position==4086&&v->playing);
@@ -28,5 +32,19 @@ int main(void){
  assert(!v->pcm&&idle_midi.pcm==samples&&pcm_bytes==used);
  assert(load_voice(v,"tests/audio/tone.mid"));
  assert(v->pcm==samples&&!idle_midi.pcm&&!v->playing&&v->position==0&&pcm_bytes==used);
+ free_voice(v);
+ assert(load_voice(v,"tests/audio/tone.mid"));
+ free_voice(v);
+ assert(!v->job&&pcm_bytes==0);
+
+ /* An incomplete seek must leave the cursor in place and emit silence. */
+ MidiJob pending={0};int16_t prefix[16]={1000};
+ v->pcm=prefix;v->frames=16;v->job=&pending;v->playing=1;v->volume=100;
+ rewind_voice(v,8);
+ memset(midi,0xff,sizeof(midi));
+ audio_callback(NULL,(Uint8*)midi,8*PM_AUDIO_CHANNELS*2);
+ assert(v->position==8&&v->playing);
+ for(int i=0;i<8*PM_AUDIO_CHANNELS;i++)assert(midi[i]==0);
+ memset(v,0,sizeof(*v));
  pm_audio_close();printf("AUDIO_OUTPUT_OK rate=%d channels=%d samples=%d PCM/MIDI loop/seek/guards\n",RATE,PM_AUDIO_CHANNELS,PM_AUDIO_SAMPLES);return 0;
 }
