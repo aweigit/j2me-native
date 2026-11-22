@@ -160,6 +160,8 @@ phoneME 的授权与版权文件见 `phoneME/legal/`；包内 SDL2 和 zlib 来�
 
 ## 游戏兼容性记录
 
+《荒岛余生》（`SimsCastaway`）暴露了 ARM JIT 融合乘加字节码后，公共表达式缓存少记录已消耗字节码的问题。现按完整消耗范围记录表达式，保留 JIT 和公共表达式优化。自检中的 `JitFoldedExpressionSmoke` 覆盖重复数组索引与乘加融合，验证固定校验值。
+
 本次直接测试了掌机原有 `games/` 中的 11 个 JAR。已修复中文路径导致入口类找不到、Java 堆过小、Manifest 属性未加载及部分 Nokia UI 类型缺失。
 
 `珍宝塔.jar` 所需的 `com.mascotcapsule.micro3d.v3` 已实现，实机已进入 3D 关卡；详见下方 MascotCapsule V3 记录。`都市摩天楼.jar` 所需的 `javax.microedition.m3g` 已提供，实机兼容情况见下方 JSR-184 记录。启动器会在上次失败的游戏详情中显示相关 3D 接口提示。启动阶段没有异常也不等于完整通关测试；音乐、网络与收费/短信相关流程不在已验证范围。

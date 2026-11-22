@@ -12,15 +12,17 @@ build_test() {
     shift 3
     local classes="$test_build/test-classes/$name"
     local classpath="$midp_classes"
+    local sources=("$source")
     local jar_flags=(cf "$test_build/$name.jar")
     if [ -n "$manifest" ]; then
         jar_flags=(cfm "$test_build/$name.jar" "tests/midp/$manifest")
     else
         classpath="$cldc_classes"
+        sources+=("tests/cldc/JitFoldedExpressionSmoke.java")
     fi
     mkdir -p "$classes/raw" "$classes/verified"
     "$jdk/bin/javac" -encoding UTF-8 -source 1.4 -target 1.4 \
-        -bootclasspath "$classpath" -d "$classes/raw" "$source"
+        -bootclasspath "$classpath" -d "$classes/raw" "${sources[@]}"
     "$cldc_dist/bin/preverify" -classpath "$classpath" -d "$classes/verified" "$classes/raw"
     "$jdk/bin/jar" "${jar_flags[@]}" -C "$classes/verified" . "$@"
 }

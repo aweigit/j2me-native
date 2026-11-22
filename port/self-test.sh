@@ -40,6 +40,7 @@ if [ "${PHONEME_DEVICE:-}" = mini ]; then
 fi
 
 run_check BRICK_CLDC_SMOKE_OK "$appdir/bin/cldc_vm" -cp "$appdir/tests/brick-smoke.jar" BrickSmoke || exit 1
+run_check JIT_FOLDED_EXPRESSION_OK "$appdir/bin/cldc_vm" -cp "$appdir/tests/brick-smoke.jar" JitFoldedExpressionSmoke || exit 1
 run_check SDL_SELF_TEST_OK "$appdir/bin/phoneme-sdl" --self-test || exit 1
 export PHONEME_TEST_BUTTONS=1
 run_check SDL_KEYMAP_SELF_TEST_OK "$appdir/bin/phoneme-sdl" --self-test || exit 1

@@ -2344,7 +2344,9 @@ void BytecodeCompileClosure::cse_bytecode_epilog(JVM_SINGLE_ARG_TRAPS) {
               "Invalid expression start bci");
     GUARANTEE(!raw_location->is_two_word(), "2-word expressions not supported");
     if (raw_location->in_register()) {
-      const int next_bci = method()->next_bci(current_bci);
+      // ARM can fold following bytecodes into this result, for example
+      // imul+iadd. Cache the entire consumed range so a later CSE match
+      // skips every bytecode whose effect is already in the register.
 
       ExpressionAttributeClosure cl;
       cl.initialize(method());
