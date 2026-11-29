@@ -10,6 +10,7 @@ import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+ACTION_COUNT = 16
 class Game(C.Structure):
     _fields_ = [("path", C.c_char*4096), ("jad", C.c_char*4096),
                 ("name", C.c_char*512), ("version", C.c_char*128),
@@ -17,7 +18,7 @@ class Game(C.Structure):
                 ("icon", C.c_char*512), ("id", C.c_char*17),
                 ("suggested_w", C.c_int), ("suggested_h", C.c_int), ("valid", C.c_int)]
 class Config(C.Structure):
-    _fields_ = [("width", C.c_int), ("height", C.c_int), ("configured", C.c_int), ("keys", C.c_int*14)]
+    _fields_ = [("width", C.c_int), ("height", C.c_int), ("configured", C.c_int), ("keys", C.c_int*ACTION_COUNT)]
 class Entry(C.Structure):
     _fields_ = [("path", C.c_char*4096), ("name", C.c_char*512), ("directory", C.c_int)]
 
@@ -120,8 +121,9 @@ class LibraryTest(unittest.TestCase):
         self.assertEqual((h/"appdb/my-save.db").read_bytes(),b"progress")
         self.assertTrue(dest.exists())
     def test_default_buttons_and_resolution_presets(self):
-        expected=[-1,-2,-3,-4,-7,ord('5'),-5,-6,ord('*'),ord('#'),ord('1'),ord('0'),ord('3'),ord('7')]
-        self.assertEqual(list((C.c_int*14).in_dll(self.lib,'pm_default_keys')),expected)
+        expected=[-1,-2,-3,-4,-7,ord('5'),-5,-6,ord('*'),ord('#')]
+        expected.extend(map(ord, '021379'))
+        self.assertEqual(list((C.c_int*ACTION_COUNT).in_dll(self.lib,'pm_default_keys')),expected)
         g=self.read(self.jar());config=Config()
         self.lib.pm_config_load(b(self.root),C.byref(g),C.byref(config))
         self.assertEqual(list(config.keys),expected)
@@ -134,6 +136,21 @@ class LibraryTest(unittest.TestCase):
             self.assertEqual(choices[self.lib.pm_resolution_nearest(*size)],size)
         self.assertTrue(all(64<=w<=640 and 64<=h<=640 for w,h in choices))
         self.assertEqual(choices[self.lib.pm_resolution_nearest(240,328)],(240,320))
+    def test_legacy_button_config(self):
+        game = self.read(self.jar())
+        config = Config()
+        path = self.root/"userdata"/game.id.decode()/"config.ini"
+        path.parent.mkdir()
+        path.write_text("width=320\nheight=240\nkey10=49\nkey11=48\nkey12=51\nkey13=55\n")
+        self.assertEqual(self.lib.pm_config_load(b(self.root), C.byref(game), C.byref(config)), 1)
+        self.assertEqual((config.width, config.height), (320, 240))
+        self.assertEqual(list(config.keys[10:14]), list(map(ord, '1037')))
+        self.assertEqual(list(config.keys[14:16]), list(map(ord, '79')))
+        config.keys[14], config.keys[15] = -6, ord('#')
+        self.assertEqual(self.lib.pm_config_save(b(self.root), C.byref(game), C.byref(config)), 1)
+        saved = Config()
+        self.assertEqual(self.lib.pm_config_load(b(self.root), C.byref(game), C.byref(saved)), 1)
+        self.assertEqual(list(saved.keys), list(config.keys))
     def test_scan_subdirectories_and_symlinks(self):
         self.jar()
         (self.root/"games/subdir").mkdir()

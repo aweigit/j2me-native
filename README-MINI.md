@@ -23,13 +23,15 @@ Mini 的启动器和游戏窗口均使用 640×480，SDL_CreateWindow 的 flags 
 | B | LCTRL | 返回 | 数字 5 |
 | X | LSHIFT | 游戏配置 | 确认 |
 | Y | LALT | 无操作 | 左软键 |
-| Start | RETURN | 配置页保存，其他页面确认 | 数字 0 |
-| Select | RCTRL | 刷新目录 | 数字 1 |
+| Start | RETURN | 配置页保存，其他页面确认 | 数字 2 |
+| Select | RCTRL | 刷新目录 | 数字 0 |
 | L | e | 上一页 | * |
 | R | t | 下一页 | # |
-| L2 | TAB | 无操作 | 数字 3 |
-| R2 | BACKSPACE | 无操作 | 数字 7 |
+| L2 | TAB | 无操作 | 数字 1 |
+| R2 | BACKSPACE | 无操作 | 数字 3 |
 | Menu/Guide | HOME | 帮助 | 暂停后销毁，保存退出 |
+
+游戏配置页与 Brick、Flip 一样显示 L3、R3，默认分别为数字 7、9。Mini 会保存这两项配置，游戏运行时会忽略摇杆按下事件。已有游戏的配置继续保留，可在游戏配置页选择“恢复默认按键”，再按 Start 保存。
 
 Mini 版本也适用于带 SDL2 游戏手柄的 ARM32 掌机。启动器和游戏前端自动探测手柄，优先通过 SDL GameController 映射处理，未映射设备使用原始 Joystick 按钮和方向帽，支持运行中插拔。没有手柄或固件 SDL2 不支持手柄时，自动回退到上表的 Mini 键盘映射。键盘输入始终保留，拔出手柄后无需重启。
 

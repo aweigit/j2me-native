@@ -281,7 +281,11 @@ static const char *key_name(int key,char *buffer,size_t cap) {
     snprintf(buffer,cap,"%d",key);return buffer;}
 }
 static const char *action_name(int action) {
-    static const char *chinese[]={"方向键：上","方向键：下","方向键：左","方向键：右","A 键","B 键","X 键","Y 键","L1 肩键","R1 肩键","Select 键","Start 键","L2 肩键","R2 肩键"};
+    static const char *chinese[PM_ACTIONS]={
+        "方向键：上","方向键：下","方向键：左","方向键：右","A 键","B 键","X 键","Y 键",
+        "L1 肩键","R1 肩键","Select 键","Start 键","L2 肩键","R2 肩键",
+        "L3 摇杆按下","R3 摇杆按下",
+    };
     return preferences.english?pm_action_names[action]:chinese[action];
 }
 static int settings_changed(void) {

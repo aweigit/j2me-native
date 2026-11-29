@@ -8,11 +8,14 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <time.h>
 const int pm_default_keys[PM_ACTIONS]=PM_DEFAULT_KEYS;
-const char *pm_action_names[PM_ACTIONS]={"Up","Down","Left","Right","A","B","X","Y","L1","R1","Select","Start","L2","R2"};
+const char *pm_action_names[PM_ACTIONS]={
+    "Up","Down","Left","Right","A","B","X","Y","L1","R1","Select","Start","L2","R2","L3","R3"
+};
 const PMResolution pm_resolutions[]={
     {128,128},{128,160},{132,176},{176,208},{176,220},{208,208},{240,320},
     {320,240},{240,400},{320,480},{352,416},{360,640},{480,640},{640,360}

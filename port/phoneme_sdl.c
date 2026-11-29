@@ -74,6 +74,10 @@ static int button_key(unsigned b) {
     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return pm_keys[9];
     case SDL_CONTROLLER_BUTTON_BACK: return pm_keys[10];
     case SDL_CONTROLLER_BUTTON_START: return pm_keys[11];
+#ifndef PHONEME_MINI_INPUT
+    case SDL_CONTROLLER_BUTTON_LEFTSTICK: return pm_keys[PM_ACTION_L3];
+    case SDL_CONTROLLER_BUTTON_RIGHTSTICK: return pm_keys[PM_ACTION_R3];
+#endif
     case SDL_CONTROLLER_BUTTON_DPAD_UP: return pm_keys[0];
     case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return pm_keys[1];
     case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return pm_keys[2];
@@ -203,17 +207,22 @@ int main(int argc,char **argv) {
         pm_audio_tone(&tone);
         /* Exercise SDL's event path and the fixed-width ARM32 input protocol. */
         if(getenv("PHONEME_TEST_BUTTONS")){
-            /* Inject SDL codes for Brick silk-screen Y, A, X, B. */
-            const unsigned buttons[]={SDL_CONTROLLER_BUTTON_X,SDL_CONTROLLER_BUTTON_B,SDL_CONTROLLER_BUTTON_Y,SDL_CONTROLLER_BUTTON_A,
-                SDL_CONTROLLER_BUTTON_LEFTSHOULDER,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,SDL_CONTROLLER_BUTTON_BACK,SDL_CONTROLLER_BUTTON_START};
 #ifdef PHONEME_MINI_INPUT
             const SDL_Keycode keys[]={SDLK_LALT,SDLK_SPACE,SDLK_LSHIFT,SDLK_LCTRL,SDLK_e,SDLK_t,SDLK_RCTRL,SDLK_RETURN,SDLK_TAB,SDLK_BACKSPACE};
-            (void)buttons;
             for(unsigned i=0;i<sizeof(keys)/sizeof(keys[0]);i++){
                 SDL_zero(event);event.type=SDL_KEYDOWN;event.key.keysym.sym=keys[i];SDL_PushEvent(&event);
                 event.type=SDL_KEYUP;SDL_PushEvent(&event);
             }
+            const unsigned sticks[]={SDL_CONTROLLER_BUTTON_LEFTSTICK,SDL_CONTROLLER_BUTTON_RIGHTSTICK};
+            for(unsigned i=0;i<sizeof(sticks)/sizeof(sticks[0]);i++){
+                SDL_zero(event);event.type=SDL_CONTROLLERBUTTONDOWN;event.cbutton.button=sticks[i];SDL_PushEvent(&event);
+                event.type=SDL_CONTROLLERBUTTONUP;SDL_PushEvent(&event);
+            }
 #else
+            /* Inject SDL codes for Brick silk-screen Y, A, X, B. */
+            const unsigned buttons[]={SDL_CONTROLLER_BUTTON_X,SDL_CONTROLLER_BUTTON_B,SDL_CONTROLLER_BUTTON_Y,SDL_CONTROLLER_BUTTON_A,
+                SDL_CONTROLLER_BUTTON_LEFTSHOULDER,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,SDL_CONTROLLER_BUTTON_BACK,SDL_CONTROLLER_BUTTON_START,
+                SDL_CONTROLLER_BUTTON_LEFTSTICK,SDL_CONTROLLER_BUTTON_RIGHTSTICK};
             for(unsigned i=0;i<sizeof(buttons)/sizeof(buttons[0]);i++){
                 SDL_zero(event);event.type=SDL_CONTROLLERBUTTONDOWN;event.cbutton.button=buttons[i];SDL_PushEvent(&event);
                 event.type=SDL_CONTROLLERBUTTONUP;SDL_PushEvent(&event);
@@ -372,13 +381,24 @@ int main(int argc,char **argv) {
             if(SDL_GetTicks()-begin>1200) {
                 PMKey testkey;
                 if(getenv("PHONEME_TEST_BUTTONS")){
-                    const int expected[]={-6,-7,-5,'5','*','#','1','0','3','7'};
+#ifdef PHONEME_MINI_INPUT
+                    const int expected[]={-6,-7,-5,'5','*','#','0','2','1','3'};
+                    const char *extra="Select=0 Start=2 L2=1 R2=3 L3/R3=ignored";
+#else
+                    const int expected[]={-6,-7,-5,'5','*','#','0','2','7','9','1','3'};
+                    const char *extra="Select=0 Start=2 L2=1 R2=3 L3=7 R3=9";
+#endif
                     for(unsigned i=0;i<sizeof(expected)/sizeof(expected[0]);i++)for(int down=1;down>=0;down--){
                         if(read(input[0],&testkey,sizeof(testkey))!=sizeof(testkey)||testkey.key!=expected[i]||testkey.pressed!=down){
                             fprintf(stderr,"SDL_KEYMAP_SELF_TEST_FAILED button=%u pressed=%d\n",i,down);goto done;
                         }
                     }
-                    fprintf(stderr,"SDL_KEYMAP_SELF_TEST_OK Y=SOFT1 A=SOFT2 X=FIRE B=5 L1=* R1=# Select=1 Start=0 L2=3 R2=7\n");
+#ifdef PHONEME_MINI_INPUT
+                    if(read(input[0],&testkey,sizeof(testkey))>0){
+                        fprintf(stderr,"SDL_KEYMAP_SELF_TEST_FAILED unexpected stick input\n");goto done;
+                    }
+#endif
+                    fprintf(stderr,"SDL_KEYMAP_SELF_TEST_OK Y=SOFT1 A=SOFT2 X=FIRE B=5 L1=* R1=# %s\n",extra);
                 }else if(read(input[0],&testkey,sizeof(testkey))!=sizeof(testkey)||testkey.key!=-1||!testkey.pressed){
                     fprintf(stderr,"SDL_SELF_TEST_FAILED input\n");goto done;
                 }
