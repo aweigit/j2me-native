@@ -718,7 +718,8 @@ jlong Java_java_lang_Runtime_freeMemory( void ) {
 }
 
 jlong Java_java_lang_Runtime_totalMemory() {
-  return ObjectHeap::total_memory();
+  // Legacy MIDlets use this value as a device compatibility check.
+  return 7L * 1024 * 1024;
 }
 
 // java.lang.Class natives

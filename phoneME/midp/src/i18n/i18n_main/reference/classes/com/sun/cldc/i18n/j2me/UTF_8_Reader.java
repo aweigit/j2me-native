@@ -78,6 +78,7 @@ public class UTF_8_Reader extends StreamReader {
         throws UnsupportedEncodingException {
         super.open(in, enc);
         markIsSet = false;
+        pendingSurrogate = 0;
         prepareForNextChar(NO_BYTE);
         return this;
     }
@@ -104,7 +105,6 @@ public class UTF_8_Reader extends StreamReader {
         int extraBytes;
         int currentChar = 0;
         int nextByte;
-        int headByte = NO_BYTE;
 
         if (len == 0) {
             return 0;
@@ -119,6 +119,7 @@ public class UTF_8_Reader extends StreamReader {
         }
 
         while (count < len) {
+            int headByte = NO_BYTE;
             // must wait for the first character, and
             // other characters are read only if they are available
             final boolean mustBlockTillGetsAChar = (0 == count);
@@ -328,7 +329,7 @@ public class UTF_8_Reader extends StreamReader {
         int extraBytes;
 
         for (endOfArray = offset + length; offset < endOfArray; ) {
-            int oldCount = count;
+            int start = offset;
             count++;
             /* Reduce amount of case-mode comparisons */
             if ((array[offset]&0x80) == 0) {
@@ -348,9 +349,7 @@ public class UTF_8_Reader extends StreamReader {
                 case 15:
                     if (((int)array[offset] & 0x08)==0) {
                         /* 21 bits: 1111 0xxx  10xx xxxx  10xx xxxx  10xx xxxx */
-                        // we imply that the 5 high bits are not all zeroes
                         extraBytes = 3;
-                        count++;
                         break;
                     } // else as default
 
@@ -363,18 +362,17 @@ public class UTF_8_Reader extends StreamReader {
             }
             offset++;
             // test if extra bytes are in form 10xx xxxx
-            while (extraBytes-- > 0){
-                if (offset < endOfArray) {
-                    if ((((int)array[offset]) & 0xC0) != 0x80) {
-                        break;  // test fails: char will be replaced with 'RC'
-                    } else {
-                        offset++;
-                    }
-                } else {
-                    // broken sequence of bytes detected at the array tail
-                    // the broken char still must be counted
-                    count = oldCount+1;
-                    break;
+            while (extraBytes-- > 0 && offset < endOfArray &&
+                    (array[offset] & 0xC0) == 0x80) {
+                offset++;
+            }
+            if (offset - start == 4) {
+                int codePoint = ((array[start] & 7) << 18) |
+                                ((array[start + 1] & 63) << 12) |
+                                ((array[start + 2] & 63) << 6) |
+                                 (array[start + 3] & 63);
+                if (codePoint >= 0x10000 && codePoint <= 0x10ffff) {
+                    count++;
                 }
             }
         }

@@ -63,6 +63,8 @@ microedition.encoding=UTF-8
 
 Java 堆默认 32 MB，可用 `PHONEME_HEAP_MB` 设置为 8–128 MB。启动器和游戏内文字优先使用应用目录的 `MiSans-Normal.ttf`（掌机已有文件），找不到时回退到包内文泉驿微米黑。可用 `PHONEME_FONT` 指定游戏字体，`PHONEME_UI_FONT` 单独指定启动器字体。MiSans 文件不包含在分发包中；文泉驿授权见 `legal/FONT-LICENSE.txt`。游戏绘字由 ARM32 静态 FreeType 2.14.3 完成，含中文、小中大号、粗体/斜体/下划线、透明度和裁剪支持，最终画面仍经 SDL2 显示。字体只能修复系统绘字缺字，游戏自带图片字库或自身错误编码不受其影响。
 
+游戏调用 `Runtime.totalMemory()` 时统一得到 7 MiB（7,340,032 字节），用于兼容《宠物王国6-烈火》等根据报告堆大小识别设备的游戏。实际堆仍由上面的设置决定。`Runtime.freeMemory()` 仍返回实际可用内存，因此可能超过 7 MiB。
+
 ## 测试
 
 ```sh
@@ -179,6 +181,8 @@ phoneME 的授权与版权文件见 `phoneME/legal/`；包内 SDL2 和 zlib 来�
 当前配置回归已验证：14 个分辨率预设、新默认十个游戏按钮的 SDL 按下/释放事件、176×220 选择后保存和重启读取；实机 Canvas 为 176×220。详见 `logs/config-runtime-test.log`、`logs/config-resolution-device.log`。
 
 全局属性实机回归见 `logs/global-properties-device.log`：中文和英文 UI 分别对应 Java locale `zh-CN` / `en-US`，平台 `GenericMIDP`、MIDP-2.0、CLDC-1.1、UTF-8 均与全局配置一致，默认中文 UTF-8 字节与 Reader 往返通过。
+
+UTF-8 解码遇到非法字节时输出替代字符，并从下一个有效字节继续。《麦兜欢乐斗地主》的情景模式配置混有 GBK 注释，仍可读取其中的 ASCII 数字和分隔符。全局编码继续为 UTF-8。
 
 ### VM 画面限帧
 

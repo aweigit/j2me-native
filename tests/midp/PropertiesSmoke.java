@@ -16,6 +16,27 @@ public class PropertiesSmoke extends MIDlet {
             InputStreamReader reader=new InputStreamReader(new ByteArrayInputStream(bytes));
             if(reader.read()!='\u4e2d'||reader.read()!='\u6587'||reader.read()!=-1)throw new Exception("Default UTF-8 reader");
             reader.close();
+            byte[] mixed = {(byte)0xe4, '}', '{', '4', '0', '}',
+                            (byte)0xf4, '{', '8', '}',
+                            (byte)0xf0, (byte)0x9f, (byte)0x98, (byte)0x80,
+                            (byte)0xf7, (byte)0xbf, (byte)0xbf, (byte)0xbf};
+            String decoded = "\ufffd}{40}\ufffd{8}\ud83d\ude00\ufffd";
+            if (!decoded.equals(new String(mixed, "UTF-8")) ||
+                    !decoded.equals(new String(mixed))) {
+                throw new Exception("Malformed UTF-8 recovery");
+            }
+            reader = new InputStreamReader(new ByteArrayInputStream(mixed), "UTF-8");
+            char[] output = new char[decoded.length()];
+            if (reader.read(output) != output.length ||
+                    !decoded.equals(new String(output)) || reader.read() != -1) {
+                throw new Exception("Malformed UTF-8 stream recovery");
+            }
+            reader.close();
+            System.out.println("PROPERTY_UTF8_RECOVERY_OK");
+            long totalMemory = Runtime.getRuntime().totalMemory();
+            if (totalMemory != 7L * 1024 * 1024) {
+                throw new Exception("Reported heap size: " + totalMemory);
+            }
             System.out.println("PROPERTY_UTF8_OK \u4e2d\u6587");
             System.out.println("MIDP_PROPERTIES_OK locale="+System.getProperty("microedition.locale"));
         }catch(Throwable t){System.out.println("MIDP_PROPERTIES_FAILED "+t);t.printStackTrace();}
