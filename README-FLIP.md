@@ -6,7 +6,7 @@
 
 将 JAR 放到 `games/` 或其子目录。有 JAD 时放在 JAR 同目录，使用相同的文件主名，或在 JAD 的 `MIDlet-Jar-URL` 中填写本地 JAR 文件名。启动器采用 640×480 逻辑界面，列表显示图标和游戏名称，右侧详情显示 JAR 文件名。方向键移动，A 打开目录或启动，B 返回，X 打开游戏配置，L/R 翻页，Select 刷新目录。按 Menu/Guide 打开帮助，可切换中英文并同步游戏的 `microedition.locale`。默认简体中文。
 
-首次启动选择常用分辨率和按键，按 Start 保存并启动。分辨率和按键配置位于 `userdata/<游戏标识>/config.ini`，RMS 存档位于同目录的 `appdb/`。游戏默认按键为 Y 左软键、A 右软键、X 确认、B 数字 5、L1 `*`、R1 `#`、L2 数字 1、R2 数字 3、L3 数字 7、R3 数字 9、Select 数字 0、Start 数字 2。L3、R3 分别对应左右摇杆按下。已有映射会保留，旧配置缺少的 L3、R3 会使用默认值。前端按 Flip 丝印归一化 A/B、X/Y。游戏中按 Menu/Guide 或 Select+Start，请求活动游戏执行 `pauseApp()` 和 `destroyApp(true)` 后返回游戏库。无响应时超时终止。
+首次启动选择常用分辨率和按键，按 Start 保存并启动。分辨率和按键配置位于 `userdata/游戏名 [标识]/config.ini`，RMS 存档位于同目录的 `appdb/`。仅有标识的旧目录会保留原样，对应游戏会在新目录建立存档。游戏默认按键为 Y 左软键、A 右软键、X 确认、B 数字 5、L1 `*`、R1 `#`、L2 数字 1、R2 数字 3、L3 数字 7、R3 数字 9、Select 数字 0、Start 数字 2。L3、R3 分别对应左右摇杆按下。已有映射会保留，旧配置缺少的 L3、R3 会使用默认值。前端按 Flip 丝印归一化 A/B、X/Y。游戏中按 Menu/Guide 或 Select+Start，请求活动游戏执行 `pauseApp()` 和 `destroyApp(true)` 后返回游戏库。无响应时超时终止。
 
 可在掌机终端进入安装目录后用 `./launch.sh` 打开游戏库，或用 `./launch.sh games/example.jar` 直接选择一款游戏。
 
@@ -71,7 +71,7 @@ JSR-184 和 MascotCapsule V3 分别由 `phoneme-m3g` 和 `phoneme-micro3d` 处�
 
 ## 自检
 
-在掌机的应用目录运行 `./self-test.sh`，检查输出末尾的 `PHONEME_SELF_TEST_OK`。逐游戏运行日志位于 `userdata/<游戏标识>/last-run.log`。安装包的 `README-COMMON.md` 收录其余功能和授权说明。
+在掌机的应用目录运行 `./self-test.sh`，检查输出末尾的 `PHONEME_SELF_TEST_OK`。逐游戏运行日志位于 `userdata/游戏名 [标识]/last-run.log`。安装包的 `README-COMMON.md` 收录其余功能和授权说明。
 
 实机已验证 CLDC、SDL2 KMSDRM、MiSans 中文字体、默认按键、MIDI/WAV/MP3/OGG 与多播放器音频、Guide 调用 destroyApp 后的存档重启读取。M3G 测试涵盖场景、动画、拾取、纹理、深度、裁剪、2D/3D 混绘、离屏目标、异常与 GC；MascotCapsule 测试涵盖模型、动画、纹理、命令列表、混绘和裁剪。Mali-G52 分别报告 OpenGL ES-CM 1.1 与 OpenGL ES 3.2。测试游戏为《都市摩天楼》与《珍宝塔》，均已进入 3D 关卡；珍宝塔退出时写入 920 字节关卡存档。
 

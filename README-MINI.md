@@ -37,7 +37,7 @@ Mini 版本也适用于带 SDL2 游戏手柄的 ARM32 掌机。启动器和游�
 
 GameController 的 A/B、X/Y 按现有掌机丝印约定交换，L2/R2 通过扳机轴处理，Guide 键打开帮助或退出游戏。原始 Joystick 的按钮编号沿用 TrimUI/Flip 约定，不同设备可通过 SDL 的 `SDL_GAMECONTROLLERCONFIG` 环境变量提供映射；原始菜单按钮可用 `PHONEME_MENU_BUTTON` 指定编号。游戏键值仍支持逐游戏配置；菜单键独立于映射。Mini 的 HOME 键和 Select+Start 退出方式保留。日志中的 `SDL_INPUT` 记录手柄数量和不支持的子系统，便于排查。
 
-JAR 直接放到 `games/` 或其子目录。有 JAD 时放在 JAR 同目录，使用相同的文件主名，或在 JAD 的 `MIDlet-Jar-URL` 中填写本地 JAR 文件名。首次启动选择常用分辨率和按键，按 Start 保存并启动。配置保存在 `userdata/<游戏标识>/config.ini`，RMS 存档保存在同目录的 `appdb/`。活动游戏退出先调用 `pauseApp()`，再调用 `destroyApp(true)`，随后返回游戏库。无响应时超时终止。
+JAR 直接放到 `games/` 或其子目录。有 JAD 时放在 JAR 同目录，使用相同的文件主名，或在 JAD 的 `MIDlet-Jar-URL` 中填写本地 JAR 文件名。首次启动选择常用分辨率和按键，按 Start 保存并启动。配置保存在 `userdata/游戏名 [标识]/config.ini`，RMS 存档保存在同目录的 `appdb/`。仅有标识的旧目录会保留原样，对应游戏会在新目录建立存档。活动游戏退出先调用 `pauseApp()`，再调用 `destroyApp(true)`，随后返回游戏库。无响应时超时终止。
 
 ## 模拟器架构
 
@@ -77,7 +77,7 @@ Micro3D 对常规尺寸的三角形使用 32 位边缘步进，并对大面积�
 
 Mini 优先运行 M3G 和 Micro3D，分别记录 `SELF_TEST_PASS` 或 `SELF_TEST_FAIL`。两项执行完后再进行其他检查。所有项目均通过时输出 `PHONEME_SELF_TEST_OK`。如果短信自检提示 `unavailable_jar`，可从安装包补齐 `App/phoneME/tests/brick-sms-test.jar`。实机排查请保留完整日志。
 
-普通启动器日志为 phoneME/launcher.log，游戏日志位于 `userdata/<游戏标识>/last-run.log`。若无法启动，请保留这些日志和 self-test.log；Mini 没有网络，不需要 SSH。
+普通启动器日志为 phoneME/launcher.log，游戏日志位于 `userdata/游戏名 [标识]/last-run.log`。若无法启动，请保留这些日志和 self-test.log；Mini 没有网络，不需要 SSH。
 
 启动器日志会记录字体加载、目录扫描、首帧提交和进程退出状态；`LAUNCHER_FIRST_FRAME_OK` 表示已提交第一帧，`LAUNCHER_PROCESS_EXIT_STATUS` 用于区分正常退出与进程异常。
 

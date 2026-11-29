@@ -25,6 +25,7 @@ int pm_jar_main_class(const char *path,char *output,size_t capacity);
 int pm_game_preview(const char *path,PMGame *game,char *error,size_t cap);
 int pm_game_read(const char *path,PMGame *game,char *error,size_t cap);
 int pm_scan(const char *root,const char *directory,PMEntry *entries,int capacity);
+int pm_game_home(const char *root,const PMGame *game,char *home,size_t capacity);
 int pm_config_load(const char *root,const PMGame *game,PMConfig *config);
 int pm_config_save(const char *root,const PMGame *game,const PMConfig *config);
 int pm_prepare_home(const char *root,const PMGame *game,char *home,size_t cap);

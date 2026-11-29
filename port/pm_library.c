@@ -75,7 +75,8 @@ static void metadata(const char *text,PMGame *g) {
     pm_property(text,"MIDlet-Icon",g->icon,sizeof(g->icon));
     if(pm_property(text,"MIDlet-1",value,sizeof(value))) {
         char *a=strchr(value,','),*b=a?strchr(a+1,','):NULL;
-        if(a&&b) {*a=0;*b=0;if(!g->name[0])snprintf(g->name,sizeof(g->name),"%s",trim(value));
+        if(a&&b) {*a=0;*b=0;const char *entry_name=trim(value);
+            if(!g->name[0])snprintf(g->name,sizeof(g->name),"%s",entry_name);
             if(!g->icon[0])snprintf(g->icon,sizeof(g->icon),"%s",trim(a+1));
             snprintf(g->main_class,sizeof(g->main_class),"%s",trim(b+1));}
     }
@@ -108,7 +109,6 @@ static void find_jad(const char *jar,char *jad,size_t capacity) {
     closedir(d);
 }
 static int read_game(const char *path,PMGame *g,char *error,size_t cap,int hash) {
-
     unsigned char *manifest=NULL;size_t n;char resolved[PATH_MAX];memset(g,0,sizeof(*g));
     if(!realpath(path,resolved)||!regular(resolved))goto invalid;
     if(suffix(resolved,".jad")) {
@@ -156,7 +156,7 @@ int pm_scan(const char *root,const char *path,PMEntry *entries,int capacity) {
         if(suffix(e->d_name,".jad")) {char jar[PATH_MAX];if(jad_jar(row.path,jar,sizeof(jar)))continue;}
         if(count==capacity){overflow=1;continue;}
         snprintf(row.name,sizeof(row.name),"%s",e->d_name);
-        if(!row.directory) {PMGame g;char err[128];if(read_game(row.path,&g,err,sizeof(err),0))snprintf(row.name,sizeof(row.name),"%s",g.name);}
+        if(!row.directory) {PMGame g;char err[128];if(pm_game_preview(row.path,&g,err,sizeof(err)))snprintf(row.name,sizeof(row.name),"%s",g.name);}
         entries[count++]=row;
     }
     closedir(dir);if(overflow){errno=EOVERFLOW;return -1;}qsort(entries,count,sizeof(*entries),compare);return count;
@@ -166,13 +166,87 @@ int pm_make_directories(const char *root) {
     for(unsigned i=0;i<sizeof(names)/sizeof(names[0]);i++)if(!join(p,sizeof(p),root,names[i])||!directory(p))return 0;
     return 1;
 }
-static int game_home(const char *root,const PMGame *g,char *out,size_t cap) { char data[PATH_MAX];return g->valid&&strlen(g->id)==16&&join(data,sizeof(data),root,"userdata")&&directory(data)&&join(out,cap,data,g->id)&&directory(out); }
+static int game_id(const char *id) {
+    return strlen(id)==16 && strspn(id,"0123456789abcdef")==16;
+}
+
+/* Keep complete UTF-8 characters and replace invalid filename bytes. */
+static size_t utf8_char_bytes(const unsigned char *p,size_t remaining) {
+    unsigned lead=p[0];
+    if(lead<0x80)return 1;
+    size_t n=lead>=0xc2&&lead<=0xdf?2:lead>=0xe0&&lead<=0xef?3:lead>=0xf0&&lead<=0xf4?4:0;
+    if(!n||remaining<n)return 0;
+    for(size_t i=1;i<n;i++)if((p[i]&0xc0)!=0x80)return 0;
+    if((lead==0xe0&&p[1]<0xa0)||(lead==0xed&&p[1]>=0xa0)||
+       (lead==0xf0&&p[1]<0x90)||(lead==0xf4&&p[1]>=0x90))return 0;
+    return n;
+}
+
+static void home_name(const PMGame *g,char name[140]) {
+    const unsigned char *p=(const unsigned char *)g->name;
+    while(*p=='.'||*p==' ')p++;
+    size_t remaining=strlen((const char *)p),used=0;
+    while(remaining&&used<120) {
+        size_t n=utf8_char_bytes(p,remaining);
+        if(!n||*p<32||*p==127||(*p<128&&strchr("<>:\"/\\|?*",*p))) {
+            name[used++]='_';
+            n=1;
+        } else {
+            if(n>120-used)break;
+            memcpy(name+used,p,n);
+            used+=n;
+        }
+        p+=n;
+        remaining-=n;
+    }
+    while(used&&(name[used-1]==' '||name[used-1]=='.'))used--;
+    if(!used){memcpy(name,"game",4);used=4;}
+    snprintf(name+used,140-used," [%s]",g->id);
+}
+
+static int named_home(DIR *dir,const char *data,const char *id,char *out,size_t cap) {
+    char tail[20];
+    snprintf(tail,sizeof(tail)," [%s]",id);
+    for(;;) {
+        errno=0;
+        struct dirent *e=readdir(dir);
+        if(!e)return errno?-1:0;
+        size_t length=strlen(e->d_name),suffix_length=strlen(tail);
+        if(length<=suffix_length||strcmp(e->d_name+length-suffix_length,tail))continue;
+        char candidate[PATH_MAX];
+        struct stat st;
+        if(!join(candidate,sizeof(candidate),data,e->d_name))return -1;
+        if(!lstat(candidate,&st)&&S_ISDIR(st.st_mode)) {
+            return join(out,cap,data,e->d_name)?1:-1;
+        }
+    }
+}
+
+int pm_game_home(const char *root,const PMGame *g,char *out,size_t cap) {
+    char data[PATH_MAX],name[140];
+    if(!g->valid||!game_id(g->id)||!join(data,sizeof(data),root,"userdata")||
+       !directory(data))return 0;
+    DIR *dir=opendir(data);
+    if(!dir)return 0;
+    int ok=0;
+    if(flock(dirfd(dir),LOCK_EX)==0) {
+        int found=named_home(dir,data,g->id,out,cap);
+        ok=found>0;
+        if(found==0) {
+            home_name(g,name);
+            ok=join(out,cap,data,name)&&directory(out);
+        }
+    }
+    closedir(dir);
+    return ok;
+}
+
 int pm_key_allowed(int k) {return k==0||(k>=-11&&k<=-1)||(k>='0'&&k<='9')||k=='*'||k=='#';}
 int pm_config_load(const char *root,const PMGame *g,PMConfig *c) {
     char home[PATH_MAX],path[PATH_MAX],line[128];
     memset(c,0,sizeof(*c));c->width=g->suggested_w?g->suggested_w:240;c->height=g->suggested_h?g->suggested_h:320;
     memcpy(c->keys,pm_default_keys,sizeof(c->keys));
-    if(!game_home(root,g,home,sizeof(home))||!join(path,sizeof(path),home,"config.ini"))return 0;
+    if(!pm_game_home(root,g,home,sizeof(home))||!join(path,sizeof(path),home,"config.ini"))return 0;
     FILE *f=fopen(path,"r");if(!f)return errno==ENOENT;
     int w=0,h=0;
     while(fgets(line,sizeof(line),f)) {int index,key;
@@ -186,7 +260,7 @@ int pm_config_save(const char *root,const PMGame *g,const PMConfig *c) {
     char home[PATH_MAX],path[PATH_MAX],temp[PATH_MAX];
     if(c->width<64||c->width>640||c->height<64||c->height>640)return 0;
     for(int i=0;i<PM_ACTIONS;i++)if(!pm_key_allowed(c->keys[i]))return 0;
-    if(!game_home(root,g,home,sizeof(home))||!join(path,sizeof(path),home,"config.ini")||!join(temp,sizeof(temp),home,"config.tmp"))return 0;
+    if(!pm_game_home(root,g,home,sizeof(home))||!join(path,sizeof(path),home,"config.ini")||!join(temp,sizeof(temp),home,"config.tmp"))return 0;
     FILE *f=fopen(temp,"w");if(!f)return 0;
     int ok=fprintf(f,"width=%d\nheight=%d\n",c->width,c->height)>0;
     for(int i=0;i<PM_ACTIONS;i++)if(fprintf(f,"key%d=%d\n",i,c->keys[i])<0)ok=0;
@@ -206,7 +280,7 @@ done: close(in);if(close(out))ok=0;if(!ok)unlink(dst);return ok;
 }
 int pm_prepare_home(const char *root,const PMGame *g,char *home,size_t cap) {
     char appdb[PATH_MAX],seed[PATH_MAX];
-    if(!game_home(root,g,home,cap)||!join(appdb,sizeof(appdb),home,"appdb")||!directory(appdb))return 0;
+    if(!pm_game_home(root,g,home,cap)||!join(appdb,sizeof(appdb),home,"appdb")||!directory(appdb))return 0;
     if(!join(seed,sizeof(seed),root,"appdb"))return 0;
     DIR *dir=opendir(seed);if(!dir)return 0;struct dirent *e;int ok=1;
     while((e=readdir(dir))) {
@@ -217,8 +291,7 @@ int pm_prepare_home(const char *root,const PMGame *g,char *home,size_t cap) {
     }
     closedir(dir);
     if(ok) {
-        /* Legacy CLDC file paths are not reliably UTF-8. Keep user-visible names
-         * intact and run an atomically copied archive from the ASCII game ID. */
+        /* Copy the archive atomically under its fixed runtime basename. */
         char cached[PATH_MAX],temp[PATH_MAX],id[17];
         if(!join(cached,sizeof(cached),home,"game.jar")||!join(temp,sizeof(temp),home,"game.tmp"))return 0;
         if(!regular(cached)||!fingerprint(cached,id)||strcmp(id,g->id)) {

@@ -35,6 +35,7 @@ class LibraryTest(unittest.TestCase):
         cls.lib.pm_scan.argtypes = [C.c_char_p, C.c_char_p, C.POINTER(Entry), C.c_int]
         cls.lib.pm_config_load.argtypes = [C.c_char_p, C.POINTER(Game), C.POINTER(Config)]
         cls.lib.pm_config_save.argtypes = cls.lib.pm_config_load.argtypes
+        cls.lib.pm_game_home.argtypes = [C.c_char_p, C.POINTER(Game), C.c_char_p, C.c_size_t]
         cls.lib.pm_prepare_home.argtypes = [C.c_char_p, C.POINTER(Game), C.c_char_p, C.c_size_t]
         cls.lib.pm_zip_read.argtypes = [C.c_char_p, C.c_char_p, C.POINTER(C.c_void_p), C.POINTER(C.c_size_t), C.c_size_t]
         cls.libc = C.CDLL(None)
@@ -139,7 +140,7 @@ class LibraryTest(unittest.TestCase):
     def test_legacy_button_config(self):
         game = self.read(self.jar())
         config = Config()
-        path = self.root/"userdata"/game.id.decode()/"config.ini"
+        path = self.root/"userdata"/f"测试游戏 [{game.id.decode()}]"/"config.ini"
         path.parent.mkdir()
         path.write_text("width=320\nheight=240\nkey10=49\nkey11=48\nkey12=51\nkey13=55\n")
         self.assertEqual(self.lib.pm_config_load(b(self.root), C.byref(game), C.byref(config)), 1)
@@ -151,6 +152,47 @@ class LibraryTest(unittest.TestCase):
         saved = Config()
         self.assertEqual(self.lib.pm_config_load(b(self.root), C.byref(game), C.byref(saved)), 1)
         self.assertEqual(list(saved.keys), list(config.keys))
+    def test_hash_only_folders_are_ignored(self):
+        jar = self.jar()
+        game = self.read(jar)
+        legacy = self.root/"userdata"/game.id.decode()
+        (legacy/"appdb").mkdir(parents=True)
+        (legacy/"appdb/progress.db").write_bytes(b"save")
+        (legacy/"config.ini").write_text("width=320\nheight=240\n")
+        shutil.copyfile(jar, legacy/"game.jar")
+        config = Config()
+        self.assertEqual(self.lib.pm_config_load(b(self.root), C.byref(game), C.byref(config)), 1)
+        self.assertEqual((config.width, config.height, config.configured), (176, 208, 0))
+        home = C.create_string_buffer(4096)
+        self.assertEqual(self.lib.pm_prepare_home(b(self.root), C.byref(game), home, len(home)), 1)
+        expected = self.root/"userdata"/f"测试游戏 [{game.id.decode()}]"
+        self.assertEqual(Path(os.fsdecode(home.value)), expected)
+        self.assertFalse((expected/"appdb/progress.db").exists())
+        self.assertEqual((legacy/"appdb/progress.db").read_bytes(), b"save")
+        (expected/"appdb/progress.db").write_bytes(b"new save")
+        moved = self.root/"games/renamed.jar"
+        jar.rename(moved)
+        moved.with_suffix(".jad").write_text("MIDlet-Name: 改名之后\n", encoding="utf-8")
+        game = self.read(moved)
+        self.assertEqual(self.lib.pm_game_home(b(self.root), C.byref(game), home, len(home)), 1)
+        self.assertEqual(Path(os.fsdecode(home.value)), expected)
+        self.assertEqual((expected/"appdb/progress.db").read_bytes(), b"new save")
+        self.assertEqual(set((self.root/"userdata").iterdir()), {expected, legacy})
+    def test_save_folder_names_are_safe_and_unique(self):
+        home = C.create_string_buffer(4096)
+        homes = []
+        for file in ("a.jar", "b.jar"):
+            game = self.read(self.jar(file, payload=file))
+            game.name = ('../非法:"?名字.' + "麦" * 100).encode()
+            self.assertEqual(self.lib.pm_game_home(b(self.root), C.byref(game), home, len(home)), 1)
+            folder = Path(os.fsdecode(home.value))
+            self.assertEqual(folder.parent, self.root/"userdata")
+            self.assertTrue(folder.name.startswith("_非法___名字.麦"))
+            self.assertTrue(folder.name.endswith(f" [{game.id.decode()}]"))
+            self.assertLessEqual(len(folder.name.encode()), 139)
+            self.assertNotIn("\ufffd", folder.name)
+            homes.append(folder)
+        self.assertNotEqual(*homes)
     def test_scan_subdirectories_and_symlinks(self):
         self.jar()
         (self.root/"games/subdir").mkdir()

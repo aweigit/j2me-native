@@ -245,8 +245,8 @@ static void select_detail(void) {
     if(count&&selected<count&&!entries[selected].directory) {
         if(pm_game_read(entries[selected].path,&game,detail_error,sizeof(detail_error))) {
             if(!pm_config_load(root,&game,&config))snprintf(detail_error,sizeof(detail_error),"Cannot read game configuration");
-            char data[PATH_MAX],home[PATH_MAX],logfile[PATH_MAX];
-            if(path(data,sizeof(data),root,"userdata")&&path(home,sizeof(home),data,game.id)&&path(logfile,sizeof(logfile),home,"last-run.log")) {
+            char home[PATH_MAX],logfile[PATH_MAX];
+            if(pm_game_home(root,&game,home,sizeof(home))&&path(logfile,sizeof(logfile),home,"last-run.log")) {
                 runtime_error(logfile,last_issue,sizeof(last_issue));
 
             }
@@ -527,9 +527,10 @@ static int runtime_error(const char *logfile,char *out,size_t cap) {
     fclose(f);return found;
 }
 static int play_game(void) {
-    char home[PATH_MAX],exe[PATH_MAX],logfile[PATH_MAX],configdir[PATH_MAX],cachedjar[PATH_MAX],cachedjad[PATH_MAX],w[16],h[16],keymap[256];
+    char home[PATH_MAX],exe[PATH_MAX],logfile[PATH_MAX],configdir[PATH_MAX],w[16],h[16],keymap[256];
+    const char *runtime_home="/proc/self/cwd";
+    const char *cachedjar="/proc/self/cwd/game.jar",*cachedjad="/proc/self/cwd/game.jad";
     if(!path(configdir,sizeof(configdir),root,"lib")||!pm_prepare_home(root,&game,home,sizeof(home))||!path(exe,sizeof(exe),root,"bin/phoneme-sdl")||!path(logfile,sizeof(logfile),home,"last-run.log")){notify(T("无法准备游戏存档目录。","Cannot prepare game save directory"));return 0;}
-    if(!path(cachedjar,sizeof(cachedjar),home,"game.jar")||!path(cachedjad,sizeof(cachedjad),home,"game.jad")){notify(T("游戏路径过长。","Game path too long"));return 0;}
     snprintf(w,sizeof(w),"%d",config.width);snprintf(h,sizeof(h),"%d",config.height);keymap[0]=0;
     for(int i=0;i<PM_ACTIONS;i++){char k[16];snprintf(k,sizeof(k),"%s%d",i?",":"",config.keys[i]);strcat(keymap,k);}
     fprintf(stderr,"LAUNCH_GAME id=%s screen=%sx%s home=%s\n",game.id,w,h,home);
@@ -538,8 +539,10 @@ static int play_game(void) {
     int status=0;
     if(!running){
         signal(SIGINT,SIG_DFL);signal(SIGTERM,SIG_DFL);
-        setenv("PHONEME_LANGUAGE",preferences.english?"en":"zh_CN",1);setenv("PHONEME_APP_DIR",root,1);setenv("MIDP_HOME",home,1);setenv("MIDP_CONFIG_DIR",configdir,1);setenv("PHONEME_WIDTH",w,1);setenv("PHONEME_HEIGHT",h,1);setenv("PHONEME_KEYMAP",keymap,1);
         int fd=open(logfile,O_WRONLY|O_CREAT|O_TRUNC,0644);if(fd>=0){dup2(fd,1);dup2(fd,2);if(fd>2)close(fd);}
+        /* CLDC can reach Unicode directories through this ASCII path. */
+        if(chdir(home)){perror("phoneME game directory");_exit(127);}
+        setenv("PHONEME_LANGUAGE",preferences.english?"en":"zh_CN",1);setenv("PHONEME_APP_DIR",root,1);setenv("MIDP_HOME",runtime_home,1);setenv("MIDP_CONFIG_DIR",configdir,1);setenv("PHONEME_WIDTH",w,1);setenv("PHONEME_HEIGHT",h,1);setenv("PHONEME_KEYMAP",keymap,1);
         if(game.jad[0])execl(exe,exe,cachedjar,game.main_class,cachedjar,cachedjad,(char*)NULL);
         else execl(exe,exe,cachedjar,game.main_class,cachedjar,(char*)NULL);
         perror("phoneME runtime");_exit(127);
@@ -553,7 +556,7 @@ static int play_game(void) {
     char failure[512];
     if(runtime_error(logfile,failure,sizeof(failure)))notify(friendly_issue(failure));
     else if(WIFEXITED(status)&&WEXITSTATUS(status)==0)notify(T("已返回游戏库，独立存档目录已保留。","Game closed. Independent save directory kept."));
-    else notify(T("游戏异常退出，请查看该游戏的 last-run.log。","Game exited with an error. Check userdata/<id>/last-run.log"));
+    else notify(T("游戏异常退出，请查看该游戏的 last-run.log。","Game exited with an error. See last-run.log in its save folder."));
     fprintf(stderr,"LAUNCHER_RETURN status=%d\n",status);return 1;
 }
 static void save_settings(void) {
