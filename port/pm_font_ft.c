@@ -106,14 +106,25 @@ static void blend(gxj_screen_buffer *dst,int x,int y,unsigned color,unsigned alp
     unsigned pos=(unsigned)y*dst->width+x,old=dst->pixelData[pos];
     unsigned old_alpha=dst->alphaData?dst->alphaData[pos]:255;
     if(alpha==255){dst->pixelData[pos]=(gxj_pixel_type)color;if(dst->alphaData)dst->alphaData[pos]=255;return;}
-    unsigned combined=alpha+(old_alpha*(255-alpha)+127)/255;
     unsigned old_weight=(old_alpha*(255-alpha)+127)/255;
+    unsigned combined=alpha+old_weight;
     unsigned red=((color>>11)&31)*alpha+((old>>11)&31)*old_weight;
     unsigned green=((color>>5)&63)*alpha+((old>>5)&63)*old_weight;
     unsigned blue=(color&31)*alpha+(old&31)*old_weight;
     if(combined){red=(red+combined/2)/combined;green=(green+combined/2)/combined;blue=(blue+combined/2)/combined;}
     dst->pixelData[pos]=(gxj_pixel_type)((red<<11)|(green<<5)|blue);
     if(dst->alphaData)dst->alphaData[pos]=(gxj_alpha_type)combined;
+}
+
+/* An opaque target stays opaque. Its blend denominator is always 255,
+ * allowing the compiler to replace division with constant arithmetic. */
+static inline void blend_opaque(gxj_pixel_type *dst,unsigned color,unsigned a) {
+    if(a==255){*dst=(gxj_pixel_type)color;return;}
+    unsigned old=*dst, inverse=255-a;
+    unsigned r=((color>>11)*a+(old>>11)*inverse+127)/255;
+    unsigned g=(((color>>5)&63)*a+((old>>5)&63)*inverse+127)/255;
+    unsigned b=((color&31)*a+(old&31)*inverse+127)/255;
+    *dst=(gxj_pixel_type)((r<<11)|(g<<5)|b);
 }
 int gxjport_draw_chars(int pixel,const jshort *clip,void *destination,int dotted,
                       int face,int style,int size,int x,int y,int anchor,const jchar *chars,int n) {
@@ -123,15 +134,26 @@ int gxjport_draw_chars(int pixel,const jshort *clip,void *destination,int dotted
     (void)dotted;(void)anchor;
     if(!dst||!dst->pixelData||!gxjport_get_font_info(face,style,size,&ascent,&descent,&leading))return KNI_FALSE;
     right=clip[2]<dst->width?clip[2]:dst->width;bottom=clip[3]<dst->height?clip[3]:dst->height;
+    if(left>=right||top>=bottom)return KNI_TRUE;
     /* gxj_text already resolved RIGHT/HCENTER/BOTTOM/BASELINE anchors. */
     while(i<n){
-        PMGlyph *g=glyph(next_code(chars,n,&i),face,style,size);int row,col;
+        PMGlyph *g=glyph(next_code(chars,n,&i),face,style,size);
         if(!g)return KNI_FALSE;
-        for(row=0;row<g->height;row++){
-            int dy=y+ascent-g->top+row;if(dy<top||dy>=bottom)continue;
-            for(col=0;col<g->width;col++){
-                int dx=pen+g->left+col;unsigned a=g->coverage[row*g->width+col];
-                if(a&&dx>=left&&dx<right)blend(dst,dx,dy,color,a);
+        int gx=pen+g->left,gy=y+ascent-g->top;
+        int x0=gx>left?gx:left,y0=gy>top?gy:top;
+        int x1=gx+g->width<right?gx+g->width:right;
+        int y1=gy+g->height<bottom?gy+g->height:bottom;
+        if(x0<x1&&y0<y1){
+            for(int dy=y0;dy<y1;dy++){
+                const unsigned char *coverage=g->coverage+(dy-gy)*g->width+(x0-gx);
+                if(!dst->alphaData){
+                    gxj_pixel_type *out=dst->pixelData+dy*dst->width+x0;
+                    for(int x=x0;x<x1;x++,out++,coverage++)
+                        if(*coverage)blend_opaque(out,color,*coverage);
+                }else{
+                    for(int x=x0;x<x1;x++,coverage++)
+                        if(*coverage)blend(dst,x,dy,color,*coverage);
+                }
             }
         }
         pen+=g->advance;

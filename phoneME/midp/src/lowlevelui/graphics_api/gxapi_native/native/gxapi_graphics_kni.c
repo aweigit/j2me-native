@@ -1139,30 +1139,29 @@ KNIDECL(javax_microedition_lcdui_Graphics_rawRenderRegion0) {
     KNI_GetThisPointer(g);
     
     if (GRAPHICS_OP_IS_ALLOWED(g)) {
-      if (KNI_IsNullHandle(img)) {
-        /* null checking is performed in the Java code, but check just in case */
-        success = KNI_FALSE; //KNI_ThrowNew(midpNullPointerException, NULL);
-      } else if ((transform < 0) || (transform > 7)) {
-        success = KNI_FALSE; //KNI_ThrowNew(midpIllegalArgumentException, NULL);
-      } else if (!normalize_anchor(&x_dest, &y_dest,
-                          (transform & TRANSFORM_INVERTED_AXES) ? height : width,
-                          (transform & TRANSFORM_INVERTED_AXES) ? width : height,
-                          anchor)) {
-        success = KNI_FALSE; //KNI_ThrowNew(midpIllegalArgumentException, NULL);
+      if (KNI_IsNullHandle(img) || width <= 0 || height <= 0 ||
+          transform < 0 || transform > 7) {
+        success = KNI_FALSE;
       } else {
 	const java_imagedata * srcImageDataPtr = 
 	  IMGAPI_GET_IMAGE_PTR(img)->imageData;
         jint img_width = srcImageDataPtr->width;
         jint img_height = srcImageDataPtr->height;
 
-        IMGAPI_GET_IMAGE_PTR(gImg) = 
+        /* Cap dimensions before validating the position and anchor. */
+        if (width > img_width) width = img_width;
+        if (height > img_height) height = img_height;
+
+        IMGAPI_GET_IMAGE_PTR(gImg) =
 	  (struct Java_javax_microedition_lcdui_Image *)
 	                      (GXAPI_GET_GRAPHICS_PTR(g)->img);
-        if (KNI_IsSameObject(gImg, img) || 
-           (height < 0) || (width < 0) || (x_src < 0) || (y_src < 0) ||
-           ((x_src + width) > img_width) || 
-           ((y_src + height) > img_height)) {
-          success = KNI_FALSE; //KNI_ThrowNew(midpIllegalArgumentException, NULL);
+        if (KNI_IsSameObject(gImg, img) || x_src < 0 || y_src < 0 ||
+            x_src > img_width - width || y_src > img_height - height ||
+            !normalize_anchor(&x_dest, &y_dest,
+                (transform & TRANSFORM_INVERTED_AXES) ? height : width,
+                (transform & TRANSFORM_INVERTED_AXES) ? width : height,
+                anchor)) {
+          success = KNI_FALSE;
         } else {
 	  jshort clip[4]; /* Defined in Graphics.java as 4 shorts */
 

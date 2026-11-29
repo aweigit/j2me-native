@@ -40,4 +40,5 @@ build_test brick-micro3d-test tests/midp/Micro3DSmoke.java MICRO3D.MF \
     -C tests/micro3d transparent.bmp -C tests/micro3d triangle-alpha.mbac
 build_test brick-exit-save-test tests/midp/ExitSaveSmoke.java EXIT-SAVE.MF -C tests/audio tone.mid
 build_test brick-m3g-perf tests/midp/M3GPerf.java M3G-PERF.MF
+build_test brick-graphics-2d-perf tests/midp/Graphics2DBench.java GRAPHICS-2D-PERF.MF
 build_test brick-file-connection-test tests/midp/FileConnectionSmoke.java FILE-CONNECTION.MF

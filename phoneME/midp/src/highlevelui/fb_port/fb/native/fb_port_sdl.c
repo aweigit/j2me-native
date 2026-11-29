@@ -16,6 +16,7 @@ gxj_screen_buffer gxj_system_screen_buffer;
 static PMFrame *frame;
 static int keyboard_fd = -1, audio_fd = -1;
 static PMFramePacer pacer;
+static int frame_needs_full_copy = 1;
 
 int getKeyboardFd(void) { return keyboard_fd; }
 int getMouseFd(void) { return -1; }
@@ -51,42 +52,72 @@ void initScreenBuffer(int width, int height) {
         gxj_init_screen_buffer(width, height) != ALL_OK) {
         fprintf(stderr, "Cannot allocate phoneME screen\n"); exit(1);
     }
+    frame_needs_full_copy = 1;
 }
 void resizeScreenBuffer(int width, int height) {
     if (width <= 0 || height <= 0 || width > PM_MAX_WIDTH || height > PM_MAX_HEIGHT ||
         gxj_resize_screen_buffer(width, height) != ALL_OK) exit(1);
+    frame_needs_full_copy = 1;
 }
-static void publish_screen(void) {
-    unsigned w = gxj_system_screen_buffer.width;
-    unsigned h = gxj_system_screen_buffer.height;
+static void publish_screen(int x1, int y1, int x2, int y2) {
+    int w = gxj_system_screen_buffer.width;
+    int h = gxj_system_screen_buffer.height;
     if (!frame || !gxj_system_screen_buffer.pixelData || w > PM_MAX_WIDTH || h > PM_MAX_HEIGHT) return;
+    if (frame_needs_full_copy || frame->width != (unsigned)w ||
+        frame->height != (unsigned)h) {
+        x1 = y1 = 0;
+        x2 = w;
+        y2 = h;
+    } else {
+        if (x1 < 0) x1 = 0;
+        if (y1 < 0) y1 = 0;
+        if (x2 > w) x2 = w;
+        if (y2 > h) y2 = h;
+    }
+    if (x1 >= x2 || y1 >= y2) return;
     /* Wait before taking the seqlock, so the frontend can still copy the
      * previous complete frame while the VM yields its CPU time. */
     pm_frame_pacer_wait(&pacer);
     __atomic_add_fetch(&frame->sequence, 1, __ATOMIC_ACQ_REL);
     frame->width = w; frame->height = h;
-    memcpy(frame->pixels, gxj_system_screen_buffer.pixelData, w*h*sizeof(uint16_t));
+    const gxj_pixel_type *src = gxj_system_screen_buffer.pixelData;
+    if (x1 == 0 && x2 == w) {
+        memcpy(frame->pixels + y1*w, src + y1*w, (size_t)(y2-y1)*w*sizeof(*src));
+    } else {
+        size_t bytes = (size_t)(x2-x1)*sizeof(*src);
+        for (int y = y1; y < y2; y++) {
+            size_t offset = (size_t)y*w+x1;
+            memcpy(frame->pixels + offset, src + offset, bytes);
+        }
+    }
     __atomic_add_fetch(&frame->sequence, 1, __ATOMIC_RELEASE);
+    frame_needs_full_copy = 0;
 }
 void refreshScreenNormal(int x1,int y1,int x2,int y2) {
-    (void)x1; (void)y1; (void)x2; (void)y2; publish_screen();
+    publish_screen(x1,y1,x2,y2);
 }
 void refreshScreenRotated(int x1,int y1,int x2,int y2) {
+    frame_needs_full_copy = 1;
     refreshScreenNormal(x1,y1,x2,y2);
 }
-void reverseScreenOrientation(void) { gxj_rotate_screen_buffer(KNI_FALSE); }
+void reverseScreenOrientation(void) {
+    gxj_rotate_screen_buffer(KNI_FALSE);
+    frame_needs_full_copy = 1;
+}
 int getScreenX(int rotated) { (void)rotated; return 0; }
 int getScreenY(int rotated) { (void)rotated; return 0; }
 void clearScreen(void) {
     if (gxj_system_screen_buffer.pixelData) {
         memset(gxj_system_screen_buffer.pixelData,0,
             gxj_system_screen_buffer.width*gxj_system_screen_buffer.height*sizeof(uint16_t));
-        publish_screen();
+        frame_needs_full_copy = 1;
+        publish_screen(0,0,gxj_system_screen_buffer.width,gxj_system_screen_buffer.height);
     }
 }
 void finalizeFrameBuffer(void) {
     if(frame && frame != MAP_FAILED) munmap(frame,sizeof(PMFrame));
     frame = NULL;
+    frame_needs_full_copy = 1;
     pm_frame_pacer_init(&pacer,0);
     if(keyboard_fd>=0) close(keyboard_fd);
     if(audio_fd>=0) close(audio_fd);

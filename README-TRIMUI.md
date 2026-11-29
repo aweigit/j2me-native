@@ -156,6 +156,12 @@ Brick 上已对照测试 C 解释器、ARM 汇编解释器和 JIT。《都市摩
 
 ARM32 JIT 对变量整数除法和取余使用 A32 硬件除法，启用条件为 Linux 报告 `HWCAP_IDIVA`。不支持的设备自动走软件例程。设置 `PHONEME_ARM_SOFT_DIVIDE=1` 可强制软件路径，便于对照。在 TrimUI Brick 上，`JitDivisionSmoke` 的 200 万次混合除法和取余循环中位数从旧版的 386 ms 降至 167 ms。该用例还验证负数、整数最小值溢出规则和两种除零异常，可用 `bin/cldc_vm +UseCompiler -cp tests/brick-smoke.jar JitDivisionSmoke` 运行。
 
+2D 绘图走 RGB565。不透明图片区域按行批量复制，同图重叠由 `memmove` 按正确方向处理。横竖实线直接裁剪，斜实线的 Bresenham 循环用像素偏移递进。FreeType 字形先与绘图区求交，再在不透明目标上用固定分母混色。VM 向共享帧缓冲发布局部刷新时仅复制指定区域，SDL 前端仍读取完整快照。
+
+`scripts/build-tests.sh` 构建 `tests/brick-graphics-2d-perf.jar`，可在独立测试存档环境下用 `bin/phoneme-sdl tests/brick-graphics-2d-perf.jar Graphics2DBench` 运行。基准覆盖图片区域复制、重叠复制、混合线条和中英文文字，输出各项耗时和像素校验值，并在画布上触发一次局部刷新。
+
+TrimUI Brick 实机用相同 JIT 和 MiSans 字体交替运行旧版与优化版，各三次取中位数。图片区域复制 118 → 88 ms，重叠复制 1758 → 151 ms，混合线条 79 → 54 ms，中英文文字 2444 → 613 ms。像素校验值和共享帧缓冲局部刷新结果一致。日志见 `logs/trimui-2d-opt-device.log`。
+
 已实现 MMAPI 音频 Player 子集；支持 MIDI、WAV、MP3、OGG，但不支持 AMR、MMF、视频、录音、MIDIControl 或厂商音频 API。已补充本批游戏用到的 Nokia FullCanvas、DirectGraphics 部分接口；已接入 JSR-184 / M3G 1.1；已接入 MascotCapsule V3；厂商扩展仍按游戏逐项验证。`sms://` 支持离线模拟。文本和二进制短信的 `send()` 在本地返回成功，不访问网络或调制解调器。依赖短信回执的流程仍无法完成。联网与大规模游戏兼容性尚未测试。ARM32 VM 静态链接 glibc，DNS 解析可能仍需要相应 ARM32 NSS 库。
 
 phoneME 的授权与版权文件见 `phoneME/legal/`；包内 SDL2 和 zlib 来自提供的设备库目录。
@@ -179,6 +185,10 @@ phoneME 的授权与版权文件见 `phoneME/legal/`；包内 SDL2 和 zlib 来�
 三个机型的 C 解释器、ARM 汇编解释器和 JIT 默认将 VM 屏幕提交限制为 60 FPS。在应用根目录的 `launcher.ini` 设置 `frame_limit=30` 可改为 30 FPS，`frame_limit=0` 关闭限帧；支持 1–120。修改后重新进入游戏生效，切换界面语言会保留该值。环境变量 `PHONEME_FPS` 优先，例如 `PHONEME_FPS=0 ./launch.sh` 可用于不限帧对照。
 
 限帧在 VM 提交完整屏幕之前等待，使用单调时钟并处理计时器信号中断。第一帧立即提交；绘制慢于上限时不额外等待，长暂停后不突发补帧。等待期间保留上一张完整画面供 SDL 显示。离屏 Image/M3G 绘制和后台 MIDI 合成不受这项限帧控制。
+
+SDL 游戏窗口在收到新帧或窗口需要重绘时提交画面。等待期间继续处理手柄和音频请求。这样低帧率游戏的旧画面不会重复等待垂直同步，减少新帧到达后的呈现延迟。
+
+`Graphics.drawRegion` 会把请求宽高限制在源图尺寸内，并跳过空区域、越界裁图和其他无效请求。这样《雷电战机（精装升级版）》等游戏传入负宽度时，后续菜单仍可绘制。《雷电战机》使用 320×240。
 
 《都市摩天楼》的纯 2D 安放位置界面会在循环末尾调用 `Thread.yield()`，没有主动睡眠，并将最近 8 帧耗时的整数平均值用作动画步长。Flip 上不限帧时实测每秒约 1100 次屏幕提交，时间步长容易截断为 0；提交限帧用于避免这种高速运行下的动画计时兼容问题。
 

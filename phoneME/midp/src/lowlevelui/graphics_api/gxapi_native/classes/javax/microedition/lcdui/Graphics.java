@@ -1402,10 +1402,8 @@ public class Graphics {
      * the destination, possibly transforming (rotating and reflecting)
      * the image data using the chosen transform function.
      *
-     * <p>The destination, if it is an image, must not be the same image as
-     * the source image.  If it is, an exception is thrown.  This restriction
-     * is present in order to avoid ill-defined behaviors that might occur if
-     * overlapped, transformed copies were permitted.</p>
+     * <p>Self-draws are skipped to avoid ambiguous overlapping and
+     * transformed copies.</p>
      *
      * <p>The transform function used must be one of the following, as defined
      * in the {@link javax.microedition.lcdui.game.Sprite Sprite} class:<br>
@@ -1440,9 +1438,9 @@ public class Graphics {
      * the upper left
      * corner of the source image.  The <code>x_src</code>,
      * <code>y_src</code>, <code>width</code>, and <code>height</code>
-     * parameters specify a rectangular region of the source image.  It is
-     * illegal for this region to extend beyond the bounds of the source
-     * image.  This requires that: </P>
+     * parameters specify a rectangular region of the source image. Width and
+     * height are capped at the image dimensions. A region that still exceeds
+     * the source bounds after capping is skipped. This requires that: </P>
      * <TABLE BORDER="2">
      * <TR>
      * <TD ROWSPAN="1" COLSPAN="1">
@@ -1484,14 +1482,8 @@ public class Graphics {
      * @param anchor the anchor point for positioning the region within
      * the destination image
      *
-     * @throws IllegalArgumentException if <code>src</code> is the
-     * same image as the
-     * destination of this <code>Graphics</code> object
-     * @throws NullPointerException if <code>src</code> is <code>null</code>
-     * @throws IllegalArgumentException if <code>transform</code> is invalid
-     * @throws IllegalArgumentException if <code>anchor</code> is invalid
-     * @throws IllegalArgumentException if the region to be copied exceeds
-     * the bounds of the source image
+     * A null source, a non-positive region size, or an invalid transform or
+     * anchor leaves the destination unchanged.
      */
     public void drawRegion(Image src, 
                            int x_src, int y_src,
@@ -1499,13 +1491,11 @@ public class Graphics {
                            int transform,
                            int x_dest, int y_dest, 
                            int anchor) {
-        if (src == null) {
-            throw new NullPointerException();
+        if (src == null || width <= 0 || height <= 0) {
+            return;
         }
-        if (!renderRegion(src, x_src, y_src, width, height,
-                          transform, x_dest, y_dest, anchor)) {
-            throw new IllegalArgumentException("");
-        }
+        renderRegion(src, x_src, y_src, width, height,
+                     transform, x_dest, y_dest, anchor);
     }
 
     /**
@@ -2017,7 +2007,8 @@ public class Graphics {
      * destination of this <code>Graphics</code> object,
      * or <code>transform</code> is invalid,
      * or <code>anchor</code> is invalid,
-     * or the region to be copied exceeds the bounds of the source image.
+     * or the region still exceeds the bounds of the source image after
+     * capping its dimensions.
      *
      * @see Image
      */

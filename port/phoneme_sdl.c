@@ -139,6 +139,9 @@ int main(int argc,char **argv) {
     int rc=1,status=0,tw=0,th=0,back=0,start=0,selftest=argc>1&&!strcmp(argv[1],"--self-test");
     unsigned lastseq=~0u,frames=0,hat=0;
     int injected=0, captured=0, exit_injected=0, trigger_state[2]={0,0};
+    int redraw=1;
+    const char *screenshot=getenv("PHONEME_SCREENSHOT");
+    const char *screenshot_delay=getenv("PHONEME_SCREENSHOT_DELAY");
     uint32_t begin;
     size_t test_key_index=0;
     int test_key_down=-1;uint32_t test_key_up_at=0;
@@ -264,6 +267,27 @@ int main(int argc,char **argv) {
             int pressed;
             switch(event.type) {
             case SDL_QUIT: stopping=1; break;
+            case SDL_WINDOWEVENT:
+                switch(event.window.event) {
+                case SDL_WINDOWEVENT_SHOWN:
+                case SDL_WINDOWEVENT_EXPOSED:
+                case SDL_WINDOWEVENT_SIZE_CHANGED:
+                case SDL_WINDOWEVENT_RESTORED:
+                    redraw=1;
+                    break;
+                }
+                break;
+            case SDL_RENDER_DEVICE_RESET:
+                if(texture) SDL_DestroyTexture(texture);
+                texture=NULL;
+                tw=th=0;
+                /* Upload the current frame again even if the VM is idle. */
+                lastseq=~0u;
+                redraw=1;
+                break;
+            case SDL_RENDER_TARGETS_RESET:
+                redraw=1;
+                break;
             case SDL_KEYDOWN: case SDL_KEYUP:
                 if(event.type==SDL_KEYDOWN&&pm_menu_keyboard(event.key.keysym.sym)){
                     fprintf(stderr,"SDL_EXIT keyboard menu\n");stopping=1;break;
@@ -429,7 +453,16 @@ int main(int argc,char **argv) {
                 }
                 if(SDL_UpdateTexture(texture,NULL,snapshot,w*2)) goto done;
                 lastseq=seq;
+                redraw=1;
             }
+        }
+        int capture_due=!captured && texture && screenshot &&
+            SDL_GetTicks()-begin>(screenshot_delay ? (unsigned)atoi(screenshot_delay) : 1500u);
+        /* An unchanged frame is already on screen. Avoid waiting for vsync
+         * here so the next VM frame can be consumed as soon as it arrives. */
+        if(!redraw && !capture_due) {
+            SDL_Delay(1);
+            continue;
         }
         SDL_SetRenderDrawColor(renderer,0,0,0,255); SDL_RenderClear(renderer);
         if(texture) {
@@ -442,15 +475,16 @@ int main(int argc,char **argv) {
             destination.x=(rw-destination.w)/2; destination.y=(rh-destination.h)/2;
             SDL_RenderCopy(renderer,texture,NULL,&destination);
         }
-        if(!captured && texture && getenv("PHONEME_SCREENSHOT") && SDL_GetTicks()-begin>(getenv("PHONEME_SCREENSHOT_DELAY") ? (unsigned)atoi(getenv("PHONEME_SCREENSHOT_DELAY")) : 1500u)) {
+        if(capture_due) {
             int rw,rh; SDL_GetRendererOutputSize(renderer,&rw,&rh);
             SDL_Surface *shot=SDL_CreateRGBSurfaceWithFormat(0,rw,rh,32,SDL_PIXELFORMAT_ARGB8888);
             if(shot && !SDL_RenderReadPixels(renderer,NULL,shot->format->format,shot->pixels,shot->pitch))
-                SDL_SaveBMP(shot,getenv("PHONEME_SCREENSHOT"));
+                SDL_SaveBMP(shot,screenshot);
             if(shot) SDL_FreeSurface(shot);
             captured=1;
         }
         SDL_RenderPresent(renderer); frames++;
+        redraw=0;
         SDL_Delay(4);
     }
     if(stopping) rc=0;

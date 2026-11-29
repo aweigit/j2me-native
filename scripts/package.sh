@@ -36,7 +36,7 @@ cp "$root/third_party/audio/stb_vorbis.c" "$pkg/legal/stb_vorbis-source-and-lice
 cp "$root/third_party/jpeg/LICENSE.txt" "$pkg/legal/stb_image-LICENSE.txt"
 cp "$root/port/assets/ui.ttf" "$pkg/lib/ui.ttf"
 cp "$root/port/assets/FONT-LICENSE.txt" "$pkg/legal/"
-cp "$test_build"/{brick-midp-test,brick-smoke,brick-nokia-test,brick-font-test,brick-properties-test,brick-audio-test,brick-m3g-test,brick-micro3d-test,brick-exit-save-test,brick-m3g-perf,brick-sms-test,brick-file-connection-test}.jar "$pkg/tests/"
+cp "$test_build"/{brick-midp-test,brick-smoke,brick-nokia-test,brick-font-test,brick-properties-test,brick-audio-test,brick-m3g-test,brick-micro3d-test,brick-exit-save-test,brick-m3g-perf,brick-graphics-2d-perf,brick-sms-test,brick-file-connection-test}.jar "$pkg/tests/"
 if [ "$PHONEME_TARGET" = brick ]; then
  cp "$root/README-TRIMUI.md" "$pkg/README.md"
 else

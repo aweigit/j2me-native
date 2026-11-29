@@ -580,6 +580,29 @@ draw_clipped_line(gxj_screen_buffer *sbuf, gxj_pixel_type color,
 
   CHECK_SBUF_CLIP_BOUNDS(sbuf, clip);
 
+  /* Solid axis-aligned lines need only an inclusive span intersection.
+   * Dotted lines still use the original clipping and phase calculation. */
+  if (lineStyle == SOLID && (x1 == x2 || y1 == y2)) {
+    if (clip[0] >= clip[2] || clip[1] >= clip[3])
+      return;
+    if (y1 == y2) {
+      if (y1 < clip[1] || y1 >= clip[3])
+        return;
+      if (x1 > x2) { SWAP(x1, x2); }
+      if (x1 < clip[0]) x1 = clip[0];
+      if (x2 >= clip[2]) x2 = clip[2] - 1;
+      if (x1 <= x2) primDrawHorzLine(sbuf, color, x1, y1, x2, y1);
+    } else {
+      if (x1 < clip[0] || x1 >= clip[2])
+        return;
+      if (y1 > y2) { SWAP(y1, y2); }
+      if (y1 < clip[1]) y1 = clip[1];
+      if (y2 >= clip[3]) y2 = clip[3] - 1;
+      if (y1 <= y2) primDrawVertLine(sbuf, color, x1, y1, x1, y2);
+    }
+    return;
+  }
+
   ret = SetUpClippedLineParams(&x1, &y1, x2, y2, &xyEnd, &decision,
                                &incrY, &incrX, &adjIncX, &adjIncY, clip);
 
@@ -610,6 +633,31 @@ draw_clipped_line(gxj_screen_buffer *sbuf, gxj_pixel_type color,
     /* The combination of adjIncX/adjIncY (+1 or -1)
      * and REFLECT allow us to use the single octant
      * version of the loop for all octants. */
+#if !ENABLE_BOUNDS_CHECKS
+    /* Keep the guarded loop if the original coordinates could overflow
+     * the clipper's signed products (twice the square of the span). */
+    if (clip[0] >= 0 && clip[1] >= 0 &&
+        clip[2] <= sbuf->width && clip[3] <= sbuf->height &&
+        x0 >= -16384 && x0 <= 16383 && y0 >= -16384 && y0 <= 16383 &&
+        x2 >= -16384 && x2 <= 16383 && y2 >= -16384 && y2 <= 16383 &&
+        x1 != xyEnd) {
+      int majorStep = adjIncX * ((ret & REFLECT) ? sbuf->width : 1);
+      int minorStep = adjIncY * ((ret & REFLECT) ? 1 : sbuf->width);
+      int offset = *ptrY * sbuf->width + *ptrX;
+      do {
+        sbuf->pixelData[offset] = color;
+        offset += majorStep;
+        if (decision >= 0) {
+          offset += minorStep;
+          decision -= incrY;
+        } else {
+          decision += incrX;
+        }
+        x1 += adjIncX;
+      } while (x1 != xyEnd);
+      return;
+    }
+#endif
     while (x1 != xyEnd) {
       PRIMDRAWPIXEL(sbuf, color, *ptrX, *ptrY);
       if (decision >= 0) {

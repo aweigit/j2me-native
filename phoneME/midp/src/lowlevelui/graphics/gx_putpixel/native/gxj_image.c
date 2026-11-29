@@ -362,12 +362,12 @@ copy_imageregion(gxj_screen_buffer* src, gxj_screen_buffer* dest, const jshort *
     }
 
     /*
-     * check if the source and destination are the same image,
-     * or a transform is needed
+     * Transform the source or snapshot an in-place alpha blend.
+     * Opaque in-place copies can preserve overlaps with memmove.
      */
     newSrc.pixelData = NULL;
     newSrc.alphaData = NULL;
-    if (dest == src || transform != 0) {
+    if (transform != 0 || (dest == src && src->alphaData != NULL)) {
         /*
          * create a new image that is a copy of the region with transform
          * applied
@@ -428,7 +428,7 @@ copy_imageregion(gxj_screen_buffer* src, gxj_screen_buffer* dest, const jshort *
         height -= diff;
     }
 
-    if (width > 0) {
+    if (width > 0 && height > 0) {
         int rowsCopied;
         gxj_pixel_type* pDest = dest->pixelData + (y_dest * dest->width) + x_dest;
         gxj_pixel_type* pSrc = src->pixelData + (y_src * src->width) + x_src;
@@ -472,15 +472,27 @@ copy_imageregion(gxj_screen_buffer* src, gxj_screen_buffer* dest, const jshort *
                 pSrcAlpha += srcWidthDiff;
             }
         } else {
-            /* copy the source to the destination */
-            for (rowsCopied = 0; rowsCopied < height; rowsCopied++) {
-                for (limit = pDest + width; pDest < limit; pDest++, pSrc++) {
-                    CHECK_PTR_CLIP(dest, pDest);
-                    *pDest = *pSrc;
+            size_t rowBytes = (size_t)width * sizeof(*pDest);
+            if (destWidthDiff == 0 && srcWidthDiff == 0) {
+                memmove(pDest, pSrc, rowBytes * height);
+            } else if (dest->pixelData == src->pixelData) {
+                /* Preserve the source when Graphics.copyArea overlaps. */
+                if (pDest > pSrc) {
+                    for (rowsCopied = height - 1; rowsCopied >= 0; rowsCopied--) {
+                        memmove(pDest + rowsCopied * dest->width,
+                                pSrc + rowsCopied * src->width, rowBytes);
+                    }
+                } else if (pDest < pSrc) {
+                    for (rowsCopied = 0; rowsCopied < height; rowsCopied++) {
+                        memmove(pDest + rowsCopied * dest->width,
+                                pSrc + rowsCopied * src->width, rowBytes);
+                    }
                 }
-
-                pDest += destWidthDiff;
-                pSrc += srcWidthDiff;
+            } else {
+                for (rowsCopied = 0; rowsCopied < height; rowsCopied++) {
+                    memcpy(pDest + rowsCopied * dest->width,
+                           pSrc + rowsCopied * src->width, rowBytes);
+                }
             }
         }
     }
