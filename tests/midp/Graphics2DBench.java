@@ -84,6 +84,31 @@ public final class Graphics2DBench extends MIDlet implements Runnable {
         g.setClip(0, 0, 240, 320);
     }
 
+    private void checkDrawRGBAlpha(Graphics g) {
+        int[] alpha = {0, 31, 64, 128, 192, 251, 252, 255};
+        int[] blue = new int[alpha.length];
+        for (int i = 0; i < alpha.length; i++) {
+            blue[i] = (alpha[i] << 24) | 0xff;
+        }
+        g.setColor(0xff0000);
+        g.fillRect(0, 0, alpha.length, 3);
+        g.setColor(0);
+        g.fillRect(0, 0, alpha.length, 1);
+        g.drawRGB(blue, 0, blue.length, 0, 0, blue.length, 1, true);
+        g.drawRGB(blue, 0, blue.length, 0, 1, blue.length, 1, true);
+        g.drawRGB(blue, 0, blue.length, 0, 2, blue.length, 1, false);
+        for (int i = 0; i < alpha.length; i++) {
+            int expectedBlue = alpha[i] & 0xf8;
+            int expectedRed = ((255 - alpha[i]) & 0xf8) << 16;
+            if ((pixel(i, 0) & 0xf8fcf8) != expectedBlue ||
+                (pixel(i, 1) & 0xf8fcf8) != (expectedRed | expectedBlue) ||
+                pixel(i, 2) != 0xff) {
+                throw new RuntimeException("drawRGB alpha " + alpha[i]);
+            }
+        }
+        System.out.println("DRAW_RGB_ALPHA_OK");
+    }
+
     private void bench(Graphics g, int kind) {
         int count = 30000;
         g.setClip(4, 4, 226, 300);
@@ -124,6 +149,7 @@ public final class Graphics2DBench extends MIDlet implements Runnable {
             tg.fillRect(9, 10, 40, 15);
             Graphics g = target.getGraphics();
             checkRegion(g);
+            checkDrawRGBAlpha(g);
             checkCopy(g, 2, 2, 5, 4);
             checkCopy(g, 5, 4, 2, 2);
             checkCopy(g, 2, 3, 5, 3);
