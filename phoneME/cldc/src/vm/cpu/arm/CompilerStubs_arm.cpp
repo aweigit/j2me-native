@@ -411,7 +411,12 @@ bind_global("interpreter_idiv_irem");
 #endif
 
   comment("Register r0 holds the dividend, r1 the divisor");
+#if defined(PHONEME_ARM_JIT)
+  Label software_division;
+bind(software_division);
+#else
 bind_global("compiler_idiv_irem");
+#endif
 
   comment("Copy Divisor to another register and free r1");
   comment("This instruction also resets V flag, which is used below by BLE");
@@ -536,6 +541,22 @@ bind(division_by_zero_compiler);
   comment("Division by zero from the compiler");
   ldr_label(r3, "division_by_zero_exception");
   goto_shared_call_vm(T_VOID);
+
+#if defined(PHONEME_ARM_JIT)
+bind_global("compiler_idiv_irem");
+  cmp(r1, zero);
+  b(division_by_zero_compiler, eq);
+  ldr_label(r12, "phoneme_arm_hardware_divide");
+  ldr(r12, imm_index(r12));
+  cmp(r12, zero);
+  b(software_division, eq);
+  // A32 encodings keep the generated assembly compatible with assemblers
+  // targeting baseline ARMv7-A. Execute SDIV only when Linux reports IDIVA.
+  define_long(0xe71cf110); // sdiv r12, r0, r1
+  define_long(0xe060019c); // mls r0, r12, r1, r0
+  mov(r1, reg(r12));
+  jmpx(lr);
+#endif
 }
 
 

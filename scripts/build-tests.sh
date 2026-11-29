@@ -18,7 +18,7 @@ build_test() {
         jar_flags=(cfm "$test_build/$name.jar" "tests/midp/$manifest")
     else
         classpath="$cldc_classes"
-        sources+=("tests/cldc/JitFoldedExpressionSmoke.java")
+        sources+=("tests/cldc/JitFoldedExpressionSmoke.java" "tests/cldc/JitDivisionSmoke.java")
     fi
     mkdir -p "$classes/raw" "$classes/verified"
     "$jdk/bin/javac" -encoding UTF-8 -source 1.4 -target 1.4 \

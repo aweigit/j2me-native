@@ -154,6 +154,8 @@ Nokia 绘图兼容层按 [Nokia UI API 文档](https://nikita36078.github.io/J2M
 
 Brick 上已对照测试 C 解释器、ARM 汇编解释器和 JIT。《都市摩天楼》的 JIT 关卡和存档恢复复测见 `logs/arm-jit-trimui-city-resume.log`，性能数据见 `logs/arm-jit-trimui-benchmark.log`。
 
+ARM32 JIT 对变量整数除法和取余使用 A32 硬件除法，启用条件为 Linux 报告 `HWCAP_IDIVA`。不支持的设备自动走软件例程。设置 `PHONEME_ARM_SOFT_DIVIDE=1` 可强制软件路径，便于对照。在 TrimUI Brick 上，`JitDivisionSmoke` 的 200 万次混合除法和取余循环中位数从旧版的 386 ms 降至 167 ms。该用例还验证负数、整数最小值溢出规则和两种除零异常，可用 `bin/cldc_vm +UseCompiler -cp tests/brick-smoke.jar JitDivisionSmoke` 运行。
+
 已实现 MMAPI 音频 Player 子集；支持 MIDI、WAV、MP3、OGG，但不支持 AMR、MMF、视频、录音、MIDIControl 或厂商音频 API。已补充本批游戏用到的 Nokia FullCanvas、DirectGraphics 部分接口；已接入 JSR-184 / M3G 1.1；已接入 MascotCapsule V3；厂商扩展仍按游戏逐项验证。`sms://` 支持离线模拟。文本和二进制短信的 `send()` 在本地返回成功，不访问网络或调制解调器。依赖短信回执的流程仍无法完成。联网与大规模游戏兼容性尚未测试。ARM32 VM 静态链接 glibc，DNS 解析可能仍需要相应 ARM32 NSS 库。
 
 phoneME 的授权与版权文件见 `phoneME/legal/`；包内 SDL2 和 zlib 来自提供的设备库目录。

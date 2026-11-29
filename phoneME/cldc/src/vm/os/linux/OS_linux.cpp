@@ -44,6 +44,15 @@
 
 #include <time.h>
 
+#if defined(PHONEME_ARM_JIT) && defined(__arm__)
+#include <asm/hwcap.h>
+#include <sys/auxv.h>
+
+extern "C" {
+  int phoneme_arm_hardware_divide = 0;
+}
+#endif
+
 // this flag allows running with Valgrind, advanced memory checker for
 // x86 Linux see http://developer.kde.org/~sewardj/ for more details
 #define ENABLE_VALGRIND 0
@@ -926,6 +935,11 @@ static void ignoreit() {}
 
 extern "C" void jvm_set_vfp_fast_mode();
 void Os::initialize() {
+#if defined(PHONEME_ARM_JIT) && defined(__arm__)
+  phoneme_arm_hardware_divide =
+    (getauxval(AT_HWCAP) & HWCAP_IDIVA) != 0 &&
+    getenv("PHONEME_ARM_SOFT_DIVIDE") == NULL;
+#endif
 #if USE_ARM_VFP_RUN_FAST_MODE
   if (RunFastMode) {
     // Linux by default does not use RunFast mode. This option makes

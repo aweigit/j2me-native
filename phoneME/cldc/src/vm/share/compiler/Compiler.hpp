@@ -811,6 +811,10 @@ class VirtualStackFrameContext: public StackObj {
   }
  ~VirtualStackFrameContext( void ) {
     state()->frame()->conform_to(_saved_frame);
+    // The bailout call restores Java locations, but it can clobber registers
+    // used only to cache literals or common subexpressions on the fast path.
+    _saved_frame->clear_literals();
+    _saved_frame->clear_expressions();
     state()->set_frame(_saved_frame);
   }
 };
