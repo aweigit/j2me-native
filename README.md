@@ -2,6 +2,30 @@
 
 这个项目将 phoneME 的 ARM32 CLDC 1.1 / MIDP 2.0 核心移植到 TrimUI Brick、Miyoo Flip 和 Miyoo Mini。三个机型使用 SDL2 前端和同一套 VM 构建入口。
 
+## 启动器截图
+
+截图由当前 SDL2 启动器以 640×480 渲染，游戏名称和图标使用演示数据。
+
+### 中文游戏库
+
+把 JAR 放进 `games/` 或其子目录即可浏览。启动器读取 JAR 和同目录下的 JAD，在列表显示游戏图标和名称，右侧显示文件名、开发者、版本和分辨率。按 Select 刷新目录。
+
+![中文游戏库，左侧列出子目录和带图标的游戏，右侧显示所选游戏的 JAR 与 JAD 信息](docs/screenshots/launcher-library.png)
+
+### 首次启动与逐游戏配置
+
+首次启动可以选择常见的 Java ME 分辨率，并调整游戏内按键。按 Start 保存并启动，之后可在游戏库按 X 修改。每个游戏的按键配置和存档保存在各自的 `userdata/游戏名 [标识]/` 目录。
+![首次启动配置，显示分辨率、按键映射和黄色的 Start 保存并启动提示](docs/screenshots/launcher-setup.png)
+![查看分辨率列表截图](docs/screenshots/launcher-resolution.png)
+
+### 中英文切换与按键帮助
+
+按 Menu/Guide 打开帮助，可在简体中文与英文之间切换，游戏的 `microedition.locale` 也会随之更新。游戏运行时，按 Menu/Guide 可请求退出并返回游戏库。
+
+![英文帮助页，显示语言选项、游戏库操作和退出游戏的按键](docs/screenshots/launcher-help.png)
+
+## 构建与设备文档
+
 | 机型 | 构建入口 | 设备文档 |
 |---|---|---|
 | TrimUI Brick | `./scripts/build-trimui.sh --vm c` | [Brick](README-TRIMUI.md) |
