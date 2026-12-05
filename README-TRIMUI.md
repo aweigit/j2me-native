@@ -94,7 +94,7 @@ Guide 正常退出测试见 `logs/guide-save-device.log`、`logs/guide-save-mode
 
 在 Linux amd64（含 WSL）上构建。准备 Bash、GNU Make、Python 3、Perl、gawk、zip/unzip、tar、flock 和 GCC/G++ 9。构建核心及测试 JAR 时，宿主须能运行 i386 ROM 生成器和预验证器。
 
-已有 `tools/sysroot/` 和 `tools/jdk7/` 时可直接构建。首次从源码包构建，可在 Ubuntu 20.04 amd64 配好 GCC/G++ 9 和软件包源后运行 `./scripts/bootstrap-tools.sh`。它使用 apt、dpkg-deb 和 curl 下载并解包公共 ARM32 工具链、宿主库与 Zulu OpenJDK 7。各掌机的设备工具链、库和头文件需另行准备。源码包包含 `tools/arm32/` 与 `tools/host32/` 包装脚本。MIDP 自动使用附带源码构建静态 FreeType。
+已有 `tools/sysroot/` 和 `tools/jdk7/` 时可直接构建。首次从 Git 或源码包构建，可在 Ubuntu 20.04 amd64 配好 GCC/G++ 9 和软件包源后运行 `./scripts/bootstrap-tools.sh`。它使用 apt、dpkg-deb 和 curl 下载并解包公共 ARM32 工具链、宿主库与 Zulu OpenJDK 7。各掌机的设备工具链、库和头文件需另行准备。源码包包含 `tools/arm32/` 与 `tools/host32/` 包装脚本。MIDP 自动使用附带源码构建静态 FreeType。
 
 ### Brick 构建命令
 

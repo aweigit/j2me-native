@@ -38,6 +38,6 @@
 | Miyoo Flip | `./scripts/build-flip.sh --vm c` | [Flip](README-FLIP.md) |
 | Miyoo Mini | `./scripts/build-mini.sh --vm c` | [Mini](README-MINI.md) |
 
-`--vm` 接受 `c`、`asm` 和 `jit`。Git 检出包含共用的 `tools/sysroot/` 和 `tools/jdk7/`。请按设备文档准备其余宿主工具和各机型的交叉编译器、头文件及设备库。详见 [宿主工具说明](README-TRIMUI.md#三个机型共用的宿主工具)。
+`--vm` 接受 `c`、`asm` 和 `jit`。在 Ubuntu 20.04 amd64 上准备好 GCC/G++ 9 后，可运行 `./scripts/bootstrap-tools.sh` 下载并解包共用的 `tools/sysroot/` 和 `tools/jdk7/`。各机型的交叉编译器、头文件及设备库按对应文档准备。[宿主工具说明](README-TRIMUI.md#三个机型共用的宿主工具)
 
 `phoneME/` 收录本项目使用的上游模块以及移植改动，上游基线为 `magicus/phoneME` 的 `5a13f65cff07b2211b7b867c51ada4bb9c7d4f32`。仓库还收录运行和自检需要的字体、音色和测试样本，以及构建使用的上游 Linux 预验证器。构建输出、各机型专用 SDK、下载缓存、游戏、存档和设备日志放在 Git 忽略的目录中。

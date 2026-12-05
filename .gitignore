@@ -13,8 +13,6 @@
 /tools/*
 !/tools/arm32/
 !/tools/host32/
-!/tools/sysroot/
-!/tools/jdk7/
 /third_party/freetype-*/
 
 # Keep the upstream modules used by the handheld builds.
@@ -61,7 +59,3 @@ __pycache__/
 !/downloads/*.sha256
 *.log
 *.swp
-
-# The bundled SDK and JDK need their libraries, archives and symlinks.
-!/tools/sysroot/**
-!/tools/jdk7/**
