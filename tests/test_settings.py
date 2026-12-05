@@ -6,7 +6,7 @@ import tempfile
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 class Settings(C.Structure):
-    _fields_=[('english',C.c_int),('menu_button',C.c_int),('platform',C.c_char*128),('profiles',C.c_char*128),('configuration',C.c_char*128),('encoding',C.c_char*128),('frame_limit',C.c_int)]
+    _fields_=[('english',C.c_int),('menu_button',C.c_int),('platform',C.c_char*128),('profiles',C.c_char*128),('configuration',C.c_char*128),('encoding',C.c_char*128),('frame_limit',C.c_int),('theme',C.c_int)]
 class SettingsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -27,6 +27,23 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual((s.english,s.menu_button),(0,-1))
         self.assertEqual(s.frame_limit,60)
         self.assertEqual((s.platform,s.profiles,s.configuration,s.encoding),(b'GenericMIDP',b'MIDP-2.0',b'CLDC-1.1',b'UTF-8'))
+    def test_theme_persists_and_invalid_theme_falls_back(self):
+        filename=self.root/'launcher.ini'
+        for index,name in enumerate(('classic','warm-pop','retro-green','terminal')):
+            filename.write_text(f'theme={name}\nframe_limit=30\n')
+            settings=Settings()
+            self.assertEqual(self.lib.pm_settings_load(bytes(self.root),C.byref(settings)),1)
+            self.assertEqual(settings.theme,index)
+            settings.english=1
+            self.assertEqual(self.lib.pm_settings_save(bytes(self.root),C.byref(settings)),1)
+            self.assertIn(f'theme={name}\n',filename.read_text())
+            self.assertIn('frame_limit=30\n',filename.read_text())
+        filename.write_text('theme=unknown\n')
+        self.assertEqual(self.lib.pm_settings_load(bytes(self.root),C.byref(settings)),1)
+        self.assertEqual(settings.theme,0)
+        settings.theme=4
+        self.assertEqual(self.lib.pm_settings_save(bytes(self.root),C.byref(settings)),0)
+
     def test_language_persists_with_menu_override(self):
         s=Settings(1,13)
         self.assertEqual(self.lib.pm_settings_save(bytes(self.root),C.byref(s)),1)

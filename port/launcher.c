@@ -52,9 +52,50 @@ static PMGame game;
 static PMConfig config,editing;
 static int count,selected,mode,settingrow,resolutionrow,launch_after_settings,globalrow,globalreturn;
 static Uint32 message_until,menu_guard_until;
-static const SDL_Color white={250,252,255,255},muted={218,230,245,255},accent={115,255,212,255},yellow={255,226,102,255};
+typedef struct {
+    uint32_t background, header, panel, detail, modal, line, shadow;
+    uint32_t title, normal, muted, accent, selected, selected_text, status;
+    uint32_t chip, icon, folder, error_background, error_text;
+    int radius;
+} LauncherPalette;
+
+static const LauncherPalette palettes[PM_THEME_COUNT]={
+    [PM_THEME_CLASSIC]={
+        .background=0x0c121d,.header=0x101927,.panel=0x131d2c,.detail=0x162131,
+        .modal=0x172233,.line=0x465b73,.shadow=0x050a12,
+        .title=0xfafcff,.normal=0xfafcff,.muted=0xdae6f5,.accent=0x73ffd4,
+        .selected=0x1f4a4d,.selected_text=0x73ffd4,.status=0xffe266,
+        .chip=0x233245,.icon=0x1e4548,.folder=0xe8c174,.error_background=0x3e2b2b,.error_text=0xffd1b3,.radius=10,
+    },
+    [PM_THEME_POP]={
+        .background=0xfff8e7,.header=0xffe4b5,.panel=0xfffdf6,.detail=0xffefd2,
+        .modal=0xfff8e7,.line=0xdeb887,.shadow=0x9b5339,
+        .title=0xb92e00,.normal=0x5d4037,.muted=0x6e5145,.accent=0xa33218,
+        .selected=0xffd700,.selected_text=0x8b0000,.status=0x914100,
+        .chip=0xffd7ab,.icon=0xf8ddad,.folder=0xbf581e,.error_background=0xffdacd,.error_text=0x8b0000,.radius=14,
+    },
+    [PM_THEME_RETRO]={
+        .background=0x76c021,.header=0x8bd02d,.panel=0x91cd46,.detail=0x9dd552,
+        .modal=0x99ce42,.line=0x5ca818,.shadow=0x000000,
+        .title=0x0a4d0a,.normal=0x133512,.muted=0x214918,.accent=0x153d10,
+        .selected=0xb4f05d,.selected_text=0x082b08,.status=0x623200,
+        .chip=0xb2e95c,.icon=0x6cb822,.folder=0xf5a623,.error_background=0xffca63,.error_text=0x692300,.radius=0,
+    },
+    [PM_THEME_TERMINAL]={
+        .background=0x000000,.header=0x081008,.panel=0x050a05,.detail=0x050d05,
+        .modal=0x060d06,.line=0x1a331a,.shadow=0x000000,
+        .title=0x33ff00,.normal=0xb0c4b0,.muted=0xa0b6a0,.accent=0x33ff00,
+        .selected=0x32cd32,.selected_text=0x000000,.status=0xffd700,
+        .chip=0x152615,.icon=0x163316,.folder=0x71ba53,.error_background=0x281410,.error_text=0xff5858,.radius=2,
+    },
+};
+static const LauncherPalette *palette=&palettes[PM_THEME_CLASSIC];
+static SDL_Color rgb(uint32_t color) {
+    return (SDL_Color){(Uint8)(color>>16),(Uint8)(color>>8),(Uint8)color,255};
+}
 enum { BROWSE,SETTINGS,RESOLUTIONS,GLOBAL_SETTINGS };
 enum { NONE,UP,DOWN,LEFT,RIGHT,ACCEPT,BACK,OPTIONS,SAVE,PAGEUP,PAGEDOWN,REFRESH,GLOBAL };
+enum { GLOBAL_LANGUAGE,GLOBAL_THEME,GLOBAL_BACK,GLOBAL_ROWS };
 static int runtime_error(const char *logfile,char *out,size_t cap);
 static void signal_stop(int sig) { (void)sig;quitting=1;if(running>0)kill(running,SIGTERM); }
 static int path(char *out,size_t cap,const char *a,const char *b) {size_t na=strlen(a),nb=strlen(b);if(na+nb+2>cap)return 0;memcpy(out,a,na);out[na]='/';memcpy(out+na+1,b,nb+1);return 1;}
@@ -74,7 +115,12 @@ static const char *friendly_issue(const char *error) {
 }
 static void notify(const char *value) {snprintf(message,sizeof(message),"%s",localized_error(value));message_until=SDL_GetTicks()+5000;}
 
-static void box(int x,int y,int w,int h,int r,int g,int b) {SDL_Rect rect={x,y,w,h};SDL_SetRenderDrawColor(renderer,r,g,b,255);SDL_RenderFillRect(renderer,&rect);}
+static void box(int x,int y,int w,int h,uint32_t color) {
+    SDL_Color c=rgb(color);
+    SDL_Rect rect={x,y,w,h};
+    SDL_SetRenderDrawColor(renderer,c.r,c.g,c.b,c.a);
+    SDL_RenderFillRect(renderer,&rect);
+}
 static void clear_texts(void) {
     for(int i=0;i<TEXT_ITEMS;i++){if(texts[i].texture)SDL_DestroyTexture(texts[i].texture);memset(&texts[i],0,sizeof(texts[i]));}
     text_clock=0;
@@ -292,9 +338,12 @@ static int settings_changed(void) {
     return editing.width!=config.width || editing.height!=config.height ||
         memcmp(editing.keys,config.keys,sizeof(editing.keys))!=0;
 }
-static void rounded(int x,int y,int w,int h,int radius,int red,int green,int blue) {
-    box(x,y+radius,w,h-2*radius,red,green,blue);
-    SDL_SetRenderDrawColor(renderer,red,green,blue,255);
+static void rounded(int x,int y,int w,int h,int radius,uint32_t color) {
+    if(radius>w/2)radius=w/2;
+    if(radius>h/2)radius=h/2;
+    SDL_Color c=rgb(color);
+    box(x,y+radius,w,h-2*radius,color);
+    SDL_SetRenderDrawColor(renderer,c.r,c.g,c.b,c.a);
     for(int dy=0;dy<radius;dy++){
         int dx=radius;while(dx*dx+(radius-dy)*(radius-dy)>radius*radius)dx--;
         SDL_RenderDrawLine(renderer,x+radius-dx,y+dy,x+w-radius+dx-1,y+dy);
@@ -302,9 +351,9 @@ static void rounded(int x,int y,int w,int h,int radius,int red,int green,int blu
     }
 }
 static void folder_icon(int x,int y,int size) {
-    rounded(x,y+size/4,size,size*3/5,5,218,178,100);
-    rounded(x+2,y+size/8,size/2,size/3,4,239,204,137);
-    rounded(x,y+size/3,size,size/2,5,232,193,116);
+    rounded(x,y+size/4,size,size*3/5,5,palette->line);
+    rounded(x+2,y+size/8,size/2,size/3,4,palette->folder);
+    rounded(x,y+size/3,size,size/2,5,palette->folder);
 }
 static void fit_icon(SDL_Texture *texture,int x,int y,int size) {
     int w,h;SDL_QueryTexture(texture,NULL,NULL,&w,&h);
@@ -314,8 +363,8 @@ static void fit_icon(SDL_Texture *texture,int x,int y,int size) {
     SDL_RenderCopy(renderer,texture,NULL,&dst);
 }
 static void placeholder_icon(int x,int y,int size) {
-    rounded(x,y,size,size,size/5,30,69,72);
-    text(size>80?large:font,"J",x+size/3,y+size/6,accent,size/2);
+    rounded(x,y,size,size,size/5,palette->icon);
+    text(size>80?large:font,"J",x+size/3,y+size/6,rgb(palette->accent),size/2);
 }
 static void two_lines(TTF_Font *f,const char *value,int x,int y,SDL_Color color,int width) {
     char first[1024];size_t at=0,last=0;int w=0,h;
@@ -333,92 +382,116 @@ static void two_lines(TTF_Font *f,const char *value,int x,int y,SDL_Color color,
 }
 static int key_hint(int x,int y,const char *button,const char *label) {
     int w,h;TTF_SizeUTF8(tiny,button,&w,&h);int keyw=w+12;
-    rounded(x,y,keyw,28,5,35,50,69);text(tiny,button,x+6,y+2,accent,keyw-8);
-    text(tiny,label,x+keyw+6,y+2,white,150);TTF_SizeUTF8(tiny,label,&w,&h);
+    rounded(x,y,keyw,28,palette->radius,palette->chip);text(tiny,button,x+6,y+2,rgb(palette->accent),keyw-8);
+    text(tiny,label,x+keyw+6,y+2,rgb(palette->normal),150);TTF_SizeUTF8(tiny,label,&w,&h);
     return x+keyw+6+w+16;
 }
 static void backdrop(int x,int y,int w,int h) {
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(renderer,3,8,16,195);SDL_Rect all={0,0,UI_WIDTH,UI_HEIGHT};SDL_RenderFillRect(renderer,&all);
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_NONE);
-    rounded(x+3,y+4,w,h,12,5,10,18);rounded(x,y,w,h,12,23,34,51);
-    box(x+16,y+78,w-32,1,70,91,115);
+    rounded(x+3,y+4,w,h,palette->radius,palette->shadow);
+    rounded(x,y,w,h,palette->radius,palette->line);
+    rounded(x+1,y+1,w-2,h-2,palette->radius,palette->modal);
+    box(x+16,y+78,w-32,1,palette->line);
+}
+static const char *theme_label(void) {
+    static const char *const zh[]={"经典深色","暖色波普艺术","复古荧光绿","黑客终端"};
+    static const char *const en[]={"Classic dark","Warm pop art","Retro neon green","Hacker terminal"};
+    return preferences.english?en[preferences.theme]:zh[preferences.theme];
+}
+static void global_setting_row(int row,int y,const char *label,const char *value) {
+    int active=globalrow==row;
+    if(active)rounded(40,y,560,35,palette->radius,palette->selected);
+    text(font,label,56,y+3,rgb(active?palette->selected_text:palette->normal),270);
+    if(value)text(font,value,329,y+3,rgb(active?palette->selected_text:palette->accent),256);
 }
 static void render(void) {
     char line[1024];
     /* RenderClear also clears the letterbox outside the logical viewport. */
     SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
-    box(0,0,UI_WIDTH,UI_HEIGHT,12,18,29);box(0,0,UI_WIDTH,80,16,25,39);
-    text(large,"phoneME",20,4,white,170);text(tiny,T("掌机 Java 游戏库","Handheld Java library"),198,20,muted,230);
-    rounded(438,13,84,34,8,33,77,78);
-    text(small,T("游戏库","Library"),450,16,accent,70);
-    rounded(534,13,92,34,8,31,43,61);text(small,T("帮助","Help"),550,16,white,70);
+    box(0,0,UI_WIDTH,UI_HEIGHT,palette->background);box(0,0,UI_WIDTH,80,palette->header);
+    text(large,"phoneME",20,4,rgb(palette->title),170);text(tiny,T("掌机 Java 游戏库","Handheld Java library"),198,20,rgb(palette->muted),230);
+    rounded(438,13,84,34,palette->radius,palette->selected);
+    text(small,T("游戏库","Library"),450,16,rgb(palette->selected_text),70);
+    rounded(534,13,92,34,palette->radius,palette->chip);text(small,T("帮助","Help"),550,16,rgb(palette->normal),70);
     const char *relative=strlen(browse)>strlen(base)?browse+strlen(base)+1:"";
     snprintf(line,sizeof(line),"%s%s%s",T("游戏库","Library"),*relative?" / ":"",relative);
-    folder_icon(20,56,20);text(small,line,48,51,muted,470);
-    snprintf(line,sizeof(line),T("%d 项",count==1?"%d item":"%d items"),count);text(tiny,line,532,54,muted,96);
-    rounded(14,92,376,328,10,19,29,44);rounded(402,92,224,328,10,22,33,49);
-    text(tiny,T("选择游戏或文件夹","Games & folders"),27,103,muted,345);
+    folder_icon(20,56,20);text(small,line,48,51,rgb(palette->muted),470);
+    snprintf(line,sizeof(line),T("%d 项",count==1?"%d item":"%d items"),count);text(tiny,line,532,54,rgb(palette->muted),96);
+    if(preferences.theme==PM_THEME_RETRO){
+        box(16,94,376,328,palette->shadow);
+        box(404,94,224,328,palette->shadow);
+    }
+    rounded(14,92,376,328,palette->radius,palette->line);
+    rounded(402,92,224,328,palette->radius,palette->line);
+    rounded(15,93,374,326,palette->radius,palette->panel);
+    rounded(403,93,222,326,palette->radius,palette->detail);
+    if(preferences.theme!=PM_THEME_CLASSIC){
+        box(14,82,612,2,palette->line);
+        box(28,125,348,1,palette->line);
+    }
+    text(tiny,T("选择游戏或文件夹","Games & folders"),27,103,rgb(palette->muted),345);
     int first=(selected/PAGE_ROWS)*PAGE_ROWS;
     if(!count){
         folder_icon(170,177,64);
-        text(font,T("游戏库还是空的","Your library is empty"),87,258,white,285);
-        text(small,T("请将 JAR 游戏放入 games/","Copy JAR games into games/"),45,292,muted,330);
-        text(tiny,T("支持子目录 · Select 刷新","Subfolders / Select to refresh"),40,326,muted,335);
+        text(font,T("游戏库还是空的","Your library is empty"),87,258,rgb(palette->normal),285);
+        text(small,T("请将 JAR 游戏放入 games/","Copy JAR games into games/"),45,292,rgb(palette->muted),330);
+        text(tiny,T("支持子目录 · Select 刷新","Subfolders / Select to refresh"),40,326,rgb(palette->muted),335);
     }
     for(int i=first;i<count&&i<first+PAGE_ROWS;i++){
         int y=133+(i-first)*54;Thumbnail *thumb=thumbnail(i);
-        if(i==selected){rounded(22,y,360,52,7,28,66,72);rounded(22,y+10,3,32,1,115,255,212);}
-        rounded(30,y+6,40,40,6,30,44,62);
+        if(i==selected){rounded(22,y,360,52,palette->radius,palette->selected);box(24,y+10,3,32,palette->selected_text);}
+        rounded(30,y+6,40,40,palette->radius,palette->icon);
         if(entries[i].directory)folder_icon(35,y+12,30);
         else if(thumb->texture)fit_icon(thumb->texture,33,y+9,34);
         else placeholder_icon(30,y+6,40);
-        text(font,entries[i].name,82,y,i==selected?accent:white,286);
+        text(font,entries[i].name,82,y,i==selected?rgb(palette->selected_text):rgb(palette->normal),286);
         if(entries[i].directory)snprintf(line,sizeof(line),"%s",T("文件夹 · A 打开","Folder / A to open"));
         else if(thumb->version[0])snprintf(line,sizeof(line),T("版本 %s%s%s","v%s%s%s"),thumb->version,thumb->vendor[0]?" · ":"",thumb->vendor);
         else snprintf(line,sizeof(line),"%s",T("Java 游戏","Java game"));
-        text(tiny,line,82,y+29,muted,286);
+        text(tiny,line,82,y+29,rgb(i==selected&&preferences.theme!=PM_THEME_CLASSIC?palette->selected_text:palette->muted),286);
     }
-    text(tiny,T("游戏详情","Game details"),418,103,muted,192);
+    text(tiny,T("游戏详情","Game details"),418,103,rgb(palette->muted),192);
     if(game.valid){
         const char *slash=strrchr(game.path,'/');
-        two_lines(font,slash?slash+1:game.path,418,142,white,192);
-        text(tiny,game.vendor[0]?game.vendor:T("开发者信息未提供","Developer not specified"),418,214,muted,192);
-        box(418,248,192,1,70,91,115);
-        text(tiny,T("版本","Version"),418,261,muted,68);
-        text(small,game.version[0]?game.version:"--",490,259,white,120);
-        text(tiny,T("分辨率","Screen"),418,297,muted,68);
-        snprintf(line,sizeof(line),"%d × %d",config.width,config.height);text(small,line,490,295,accent,124);
+        two_lines(font,slash?slash+1:game.path,418,142,rgb(palette->normal),192);
+        text(tiny,game.vendor[0]?game.vendor:T("开发者信息未提供","Developer not specified"),418,214,rgb(palette->muted),192);
+        box(418,248,192,1,palette->line);
+        text(tiny,T("版本","Version"),418,261,rgb(palette->muted),68);
+        text(small,game.version[0]?game.version:"--",490,259,rgb(palette->normal),120);
+        text(tiny,T("分辨率","Screen"),418,297,rgb(palette->muted),68);
+        snprintf(line,sizeof(line),"%d × %d",config.width,config.height);text(small,line,490,295,rgb(palette->accent),124);
         if(last_issue[0]){
-            SDL_Color errorcolor={255,209,179,255};rounded(412,333,204,61,6,62,43,43);
-            two_lines(tiny,friendly_issue(last_issue),419,337,errorcolor,190);
+            rounded(412,333,204,61,palette->radius,palette->error_background);
+            two_lines(tiny,friendly_issue(last_issue),419,337,rgb(palette->error_text),190);
         }else{
-            text(tiny,config.configured?T("存档与按键独立保存","Separate saves & keys"):T("首次启动配置","First launch setup"),418,337,muted,192);
-            text(tiny,game.jad[0]?T("JAR + JAD 信息","JAR + JAD metadata"):T("JAR 游戏信息","JAR metadata"),418,370,muted,192);
+            text(tiny,config.configured?T("存档与按键独立保存","Separate saves & keys"):T("首次启动配置","First launch setup"),418,337,rgb(palette->muted),192);
+            text(tiny,game.jad[0]?T("JAR + JAD 信息","JAR + JAD metadata"):T("JAR 游戏信息","JAR metadata"),418,370,rgb(palette->muted),192);
         }
     }else{
-        text(font,detail_error[0]?T("无法读取游戏","Cannot read game"):T("浏览游戏目录","Browse your library"),418,148,white,192);
-        if(detail_error[0])two_lines(small,localized_error(detail_error),418,196,muted,192);
+        text(font,detail_error[0]?T("无法读取游戏","Cannot read game"):T("浏览游戏目录","Browse your library"),418,148,rgb(palette->normal),192);
+        if(detail_error[0])two_lines(small,localized_error(detail_error),418,196,rgb(palette->muted),192);
         else{
-            text(small,T("A 打开文件夹","A Open folder"),418,207,muted,192);
-            text(small,T("B 返回上级","B Parent folder"),418,247,muted,192);
-            text(tiny,T("存档与配置独立保存","Separate game data"),418,317,muted,192);
-            text(tiny,T("MENU 查看帮助","MENU Help"),418,359,accent,192);
+            text(small,T("A 打开文件夹","A Open folder"),418,207,rgb(palette->muted),192);
+            text(small,T("B 返回上级","B Parent folder"),418,247,rgb(palette->muted),192);
+            text(tiny,T("存档与配置独立保存","Separate game data"),418,317,rgb(palette->muted),192);
+            text(tiny,T("MENU 查看帮助","MENU Help"),418,359,rgb(palette->accent),192);
         }
     }
     int hint=20;
     hint=key_hint(hint,426,"A",T("打开 / 开始","Open / Play"));
     hint=key_hint(hint,426,"B",T("返回","Back"));hint=key_hint(hint,426,"X",T("游戏配置","Game config"));
     key_hint(hint,426,"MENU",T("帮助","Help"));
-    text(tiny,T("L/R 翻页 · Select 刷新 · 游戏内 Guide 退出","L/R Page · Select Refresh · Guide exits game"),20,455,muted,508);
+    text(tiny,T("L/R 翻页 · Select 刷新 · 游戏内 Guide 退出","L/R Page · Select Refresh · Guide exits game"),20,455,rgb(palette->muted),508);
     snprintf(line,sizeof(line),T("%d / %d 页","%d / %d"),count?selected/PAGE_ROWS+1:1,count?(count+PAGE_ROWS-1)/PAGE_ROWS:1);
-    text(tiny,line,534,455,muted,94);
+    text(tiny,line,534,455,rgb(palette->muted),94);
     if(message[0]&&!SDL_TICKS_PASSED(SDL_GetTicks(),message_until)){
-        rounded(34,380,572,40,8,38,65,74);text(small,message,48,386,white,544);
+        rounded(34,380,572,40,palette->radius,palette->detail);text(small,message,48,386,rgb(palette->normal),544);
     }
     if(mode==SETTINGS){
-        backdrop(28,16,584,448);text(large,launch_after_settings?T("首次启动配置","First launch setup"):T("游戏配置","Game configuration"),48,24,white,544);
-        text(tiny,T("↑↓ 选择 · ←→ 调整 · B 取消","Up/Down select · Left/Right change · B cancel"),48,65,muted,544);
+        backdrop(28,16,584,448);text(large,launch_after_settings?T("首次启动配置","First launch setup"):T("游戏配置","Game configuration"),48,24,rgb(palette->normal),544);
+        text(tiny,T("↑↓ 选择 · ←→ 调整 · B 取消","Up/Down select · Left/Right change · B cancel"),48,65,rgb(palette->muted),544);
         int total=PM_ACTIONS+3,top=settingrow>=8?settingrow-7:0;
         for(int i=top;i<total&&i<top+9;i++){
             int y=100+(i-top)*34;char key[64],value[128];const char *label;
@@ -426,30 +499,29 @@ static void render(void) {
             if(i==0){label=T("分辨率","Resolution");snprintf(value,sizeof(value),"< %d × %d >",editing.width,editing.height);}
             else if(i<PM_ACTIONS+1){label=action_name(i-1);snprintf(value,sizeof(value),"%s",key_name(editing.keys[i-1],key,sizeof(key)));}
             else label=i==PM_ACTIONS+1?T("恢复默认按键","Restore default buttons"):T("保存配置","Save configuration");
-            if(i==settingrow)rounded(40,y,560,32,6,31,74,77);
-            text(font,label,56,y+2,i==settingrow?accent:white,270);text(font,value,350,y+2,i==settingrow?accent:white,238);
+            if(i==settingrow)rounded(40,y,560,32,palette->radius,palette->selected);
+            text(font,label,56,y+2,i==settingrow?rgb(palette->selected_text):rgb(palette->normal),270);text(font,value,350,y+2,i==settingrow?rgb(palette->selected_text):rgb(palette->normal),238);
         }
-        text(tiny,T("A 打开分辨率列表","A Resolution list"),48,426,muted,265);
+        text(tiny,T("A 打开分辨率列表","A Resolution list"),48,426,rgb(palette->muted),265);
         text(tiny,launch_after_settings?T("Start 保存并启动","Start Save and launch"):T("Start 保存并退出","Start Save and exit"),
-            330,426,launch_after_settings||settings_changed()?yellow:muted,270);
+            330,426,launch_after_settings||settings_changed()?rgb(palette->status):rgb(palette->muted),270);
     }else if(mode==RESOLUTIONS){
-        backdrop(28,16,584,448);text(large,T("选择分辨率","Choose resolution"),48,24,white,544);
-        text(tiny,T("方向键选择 · A 确认 · B 取消","Arrows Select · A Confirm · B Cancel"),48,65,muted,544);
+        backdrop(28,16,584,448);text(large,T("选择分辨率","Choose resolution"),48,24,rgb(palette->normal),544);
+        text(tiny,T("方向键选择 · A 确认 · B 取消","Arrows Select · A Confirm · B Cancel"),48,65,rgb(palette->muted),544);
         for(int i=0;i<pm_resolution_count;i++){
             int x=44+(i%2)*280,y=108+(i/2)*42;
-            if(i==resolutionrow)rounded(x,y,264,38,7,31,74,77);
+            if(i==resolutionrow)rounded(x,y,264,38,palette->radius,palette->selected);
             snprintf(line,sizeof(line),"%d × %d",pm_resolutions[i].width,pm_resolutions[i].height);
-            text(font,line,x+18,y+4,i==resolutionrow?accent:white,232);
+            text(font,line,x+18,y+4,i==resolutionrow?rgb(palette->selected_text):rgb(palette->normal),232);
         }
-        text(tiny,T("选中后按 Start 保存配置。","Save the configuration with Start."),48,426,muted,544);
+        text(tiny,T("选中后按 Start 保存配置。","Save the configuration with Start."),48,426,rgb(palette->muted),544);
     }else if(mode==GLOBAL_SETTINGS){
-        backdrop(28,16,584,448);text(large,T("帮助","Help"),48,24,white,544);
-        text(tiny,T("界面语言与游戏 locale 同步保存到 launcher.ini","Language and game locale are saved in launcher.ini"),48,65,muted,544);
-        if(globalrow==0)rounded(40,104,560,44,7,31,74,77);
-        text(font,T("界面语言","Language"),56,111,white,270);
-        text(font,preferences.english?"< English >":"< 简体中文 >",350,111,accent,240);
-        text(tiny,T("←→ 或 A 切换  B 返回","Left/Right or A to switch  B back"),56,155,muted,532);
-        text(font,T("操作说明","Controls and help"),48,190,white,544);
+        backdrop(28,16,584,448);text(large,T("全局设置","Global settings"),48,24,rgb(palette->title),544);
+        text(tiny,T("↑↓ 选择 · ←→ 或 A 切换 · B 返回","Up/Down select · Left/Right or A change · B back"),48,65,rgb(palette->muted),544);
+        global_setting_row(GLOBAL_LANGUAGE,103,T("界面语言","Language"),preferences.english?"< English >":"< 简体中文 >");
+        snprintf(line,sizeof(line),"< %s >",theme_label());
+        global_setting_row(GLOBAL_THEME,144,T("界面主题","Theme"),line);
+        text(font,T("操作说明","Controls and help"),48,200,rgb(palette->normal),544);
         const char *help[]={
             T("A 打开或开始 · B 返回 · X 游戏配置","A Open/Play · B Back · X Game config"),
             T("L/R 翻页 · Select 刷新 · Menu/Guide 打开帮助","L/R Page · Select Refresh · Menu/Guide Help"),
@@ -461,9 +533,10 @@ static void render(void) {
 #else
             T("键盘：F3 打开帮助，F10 退出游戏。","Keyboard: F3 Help, F10 Exit game.")};
 #endif
-        for(int i=0;i<6;i++)text(tiny,help[i],48,225+i*28,muted,544);
-        if(globalrow==1)rounded(40,410,560,38,7,31,74,77);
-        text(font,T("返回上级","Back"),56,415,globalrow==1?accent:white,532);
+        for(int i=0;i<6;i++)text(tiny,help[i],48,234+i*24,rgb(palette->muted),544);
+        if(message[0]&&!SDL_TICKS_PASSED(SDL_GetTicks(),message_until))
+            text(tiny,message,48,384,rgb(palette->status),544);
+        global_setting_row(GLOBAL_BACK,410,T("返回上级","Back"),NULL);
     }
 }
 static int menu_action(void) {
@@ -567,7 +640,7 @@ static void save_settings(void) {
 }
 static void open_global(void) {
     if(mode==GLOBAL_SETTINGS){mode=globalreturn;return;}
-    globalreturn=mode;globalrow=0;mode=GLOBAL_SETTINGS;
+    globalreturn=mode;globalrow=GLOBAL_LANGUAGE;mode=GLOBAL_SETTINGS;
 }
 static void switch_language(void) {
     preferences.english=!preferences.english;
@@ -578,13 +651,29 @@ static void switch_language(void) {
     fprintf(stderr,"LAUNCHER_LANGUAGE %s\n",preferences.english?"en":"zh_CN");
     clear_texts();notify(T("界面语言已保存：简体中文","Language saved: English"));
 }
+static void switch_theme(int direction) {
+    PMTheme before=preferences.theme;
+    preferences.theme=((int)before+direction+PM_THEME_COUNT)%PM_THEME_COUNT;
+    if(!pm_settings_save(root,&preferences)){
+        preferences.theme=before;
+        notify(T("主题设置保存失败。","Cannot save theme setting."));
+        return;
+    }
+    palette=&palettes[preferences.theme];
+    clear_texts();
+    notify(T("界面主题已保存。","Theme saved."));
+    fprintf(stderr,"LAUNCHER_THEME %s\n",pm_settings_theme_name(preferences.theme));
+}
 static void action(int a) {
     if(!a)return;
     if(a==GLOBAL){open_global();return;}
     if(mode==GLOBAL_SETTINGS){
-        if(a==UP||a==DOWN)globalrow=!globalrow;
-        if(a==BACK||(a==ACCEPT&&globalrow==1)){mode=globalreturn;return;}
-        if(globalrow==0&&(a==LEFT||a==RIGHT||a==ACCEPT))switch_language();
+        if(a==UP||a==DOWN)globalrow=(globalrow+(a==UP?-1:1)+GLOBAL_ROWS)%GLOBAL_ROWS;
+        if(a==BACK||(a==ACCEPT&&globalrow==GLOBAL_BACK)){mode=globalreturn;return;}
+        if(a==LEFT||a==RIGHT||a==ACCEPT){
+            if(globalrow==GLOBAL_LANGUAGE)switch_language();
+            if(globalrow==GLOBAL_THEME)switch_theme(a==LEFT?-1:1);
+        }
         return;
     }
     if(mode==RESOLUTIONS){
@@ -642,6 +731,8 @@ int main(int argc,char **argv) {
     char *slash=strrchr(own,'/');if(!slash)return 1;*slash=0;slash=strrchr(own,'/');if(!slash)return 1;*slash=0;
     if(!realpath(own,root)||!pm_make_directories(root)){perror("Library directories");return 1;}
     if(!pm_settings_load(root,&preferences))fprintf(stderr,"Cannot read launcher.ini; using defaults\n");
+    palette=&palettes[preferences.theme];
+    fprintf(stderr,"LAUNCHER_THEME %s\n",pm_settings_theme_name(preferences.theme));
     if(!pm_settings_save(root,&preferences))fprintf(stderr,"Cannot synchronize global launcher.ini properties\n");
     const char *language=getenv("PHONEME_LANGUAGE");
     if(language)preferences.english=!strcasecmp(language,"en")||!strcasecmp(language,"en_US");
