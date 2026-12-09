@@ -6,7 +6,7 @@
 
 ## 独立 SDL2 游戏启动器
 
-从下文的构建输出中选一个 Brick 安装包，将压缩包内的同名目录内容复制到 SD 卡的 `Apps/phoneME/`（掌机上为 `/mnt/SDCARD/Apps/phoneME`）。在系统 Apps 菜单打开 phoneME 即可进入游戏库。更新时保留原有的 `games/`、`userdata/`、`data/`、`launcher.ini` 和自备的 `MiSans-Normal.ttf`。
+从下文的构建输出中选一个 Brick 安装包，将压缩包内的同名目录内容复制到 SD 卡的 `Apps/phoneME/`（掌机上为 `/mnt/SDCARD/Apps/phoneME`）。在系统 Apps 菜单打开 **java模拟器** 即可进入游戏库。更新时保留原有的 `games/`、`userdata/`、`data/`、`launcher.ini` 和自备的 `MiSans-Normal.ttf`。
 
 ### Java ME 文件访问
 
@@ -128,7 +128,7 @@ SDK 放在其他位置时，可通过以下命令指定 C/C++ 编译器和依赖
 
 `--toolchain` 可一次指定 C/C++ 工具链目录，并将 SDL2 头文件默认位置改为该工具链的 `aarch64-none-linux-gnu/include/SDL2`。`--sysroot` 可覆盖编译器 sysroot，并从其 `usr/include/SDL2` 查找头文件。显式的头文件参数优先。
 
-依赖目录需提供同架构的 SDL2、SDL2_ttf、SDL2_image 和 zlib 共享库，可使用 SONAME 文件（例如 `libSDL2-2.0.so.0`），或每个 SONAME 对应一个带完整版本号的文件。Brick 的 3D 构建需要可链接的 `libEGL.so`、`libGLES_CM.so`、`libGLESv2.so` 和 EGL/GLES 头文件。运行时使用掌机系统的图形驱动。
+依赖目录需提供同架构的 SDL2、SDL2_ttf、SDL2_image 和 zlib 共享库，可使用 SONAME 文件（例如 `libSDL2-2.0.so.0`），或每个 SONAME 对应一个带完整版本号的文件。Brick 的 3D 构建需要可链接的 `libEGL.so`、`libGLES_CM.so`、`libGLESv2.so` 和 EGL/GLES 头文件。运行时由掌机系统提供共享库和图形驱动。覆盖安装时请删除旧版在应用 `lib/` 内留下的 `.so` 和 `.so.*` 文件。
 
 ### VM 模式和输出
 

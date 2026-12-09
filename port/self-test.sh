@@ -1,11 +1,10 @@
 #!/bin/sh
+mini=false
 appdir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
 cd "$appdir" || exit 1
-if [ -f "$appdir/device.sh" ]; then . "$appdir/device.sh"; fi
 export MIDP_HOME="$appdir"
 export MIDP_CONFIG_DIR="$appdir/lib"
 if [ -f "$appdir/MiSans-Normal.ttf" ]; then export PHONEME_FONT="$appdir/MiSans-Normal.ttf"; fi
-export LD_LIBRARY_PATH="$appdir/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 logdir=$(mktemp -d /tmp/phoneme-test-XXXXXX) || exit 1
 trap 'rm -rf "$logdir"' EXIT HUP INT TERM
 run_check() {
@@ -26,7 +25,7 @@ run_check() {
 run_3d_checks() {
     graphics_status=0
     run_check M3G_SMOKE_OK "$appdir/bin/phoneme-sdl" "$appdir/tests/brick-m3g-test.jar" M3GSmoke || {
-        [ "${PHONEME_DEVICE:-}" = mini ] || return 1
+        "$mini" || return 1
         graphics_status=1
     }
     run_check MICRO3D_SMOKE_OK "$appdir/bin/phoneme-sdl" "$appdir/tests/brick-micro3d-test.jar" Micro3DSmoke || return 1
@@ -34,7 +33,7 @@ run_3d_checks() {
 }
 
 self_test_status=0
-if [ "${PHONEME_DEVICE:-}" = mini ]; then
+if "$mini"; then
     # Collect the firmware 3D results even when another test is unavailable.
     run_3d_checks || self_test_status=1
 fi
@@ -61,7 +60,7 @@ for marker in MIDP_RMS_OK MIDP_METADATA_OK MIDP_PAINT_OK MIDP_KEY_OK SDL_TONE; d
     grep -q "$marker" "$logdir/output" || exit 1
 done
 run_check MIDP_AUDIO_OK "$appdir/bin/phoneme-sdl" "$appdir/tests/brick-audio-test.jar" AudioSmoke || exit 1
-if [ "${PHONEME_DEVICE:-}" != mini ]; then
+if ! "$mini"; then
     run_3d_checks || exit 1
 fi
 [ "$self_test_status" -eq 0 ] || exit "$self_test_status"

@@ -7,23 +7,14 @@ package_name="phoneME-$PHONEME_TARGET"
 if "$software_3d"; then package_name="$package_name-software"; fi
 package_name="$package_name$vm_suffix"
 pkg="$root/dist/$package_name"
-# Recreate generated Mini libraries so obsolete graphics libraries cannot
-# override the handheld's native SDL2 dependencies after an incremental build.
-if [ "$PHONEME_TARGET" = mini ]; then rm -rf "$pkg/lib"; fi
 mkdir -p "$pkg/bin" "$pkg/lib" "$pkg/tests" "$pkg/legal" "$pkg/games" "$pkg/userdata" "$pkg/data"
+rm -f "$pkg/device.sh" "$pkg/legal/MINI-SDK-LIBRARIES.txt"
 cp "$midp_build/bin/arm/runMidlet" "$sdl_build/phoneme-sdl" "$sdl_build/phoneme-launcher" "$sdl_build/phoneme-m3g" "$sdl_build/phoneme-micro3d" "$pkg/bin/"
 cp -a "$midp_build/lib/." "$pkg/lib/"
 cp -a "$midp_build/appdb" "$pkg/"
 cp "$cldc_dist/bin/cldc_vm" "$pkg/bin/"
-if [ "$PHONEME_TARGET" != mini ]; then
- for soname in libSDL2-2.0.so.0 libSDL2_ttf-2.0.so.0 libSDL2_image-2.0.so.0 libz.so.1; do
-  library=$(target_library "$soname")
-  cp "$libdir/$library" "$pkg/lib/$soname"
- done
-fi
-case "$PHONEME_TARGET" in
- flip|mini) cp "$root/port/$PHONEME_TARGET-device.sh" "$pkg/device.sh";;
-esac
+# Remove shared libraries left behind by earlier packages. The firmware supplies them.
+find "$pkg/lib" ! -type d \( -name '*.so' -o -name '*.so.*' \) -delete
 cp "$root/third_party/audio/TimGM6mb.sf2" "$pkg/lib/"
 cp "$root/third_party/audio/TimGM6mb-copyright.txt" "$pkg/legal/TimGM6mb-copyright.txt"
 cp "$root/third_party/audio/TinySoundFont-LICENSE" "$root/third_party/audio/minimp3-LICENSE" "$pkg/legal/"
@@ -45,7 +36,8 @@ else
 fi
 cp "$root/phoneME/legal/"*.txt "$pkg/legal/"
 cp "$root/third_party/freetype-2.14.3/docs/FTL.TXT" "$pkg/legal/FreeType-FTL.txt"
-cp "$root/port/launch.sh" "$root/port/config.json" "$root/port/self-test.sh" "$root/port/icon.png" "$root/port/launcher.example.ini" "$pkg/"
+cp "$root/port/launch.sh" "$root/port/config.json" "$root/port/self-test.sh" "$root/port/launcher.example.ini" "$pkg/"
+install -m 644 "$root/docs/j2me.png" "$pkg/icon.png"
 if [ "$PHONEME_TARGET" != brick ]; then
  python3 - "$pkg/config.json" "$PHONEME_TARGET" <<'PYCONFIG'
 import json,sys
@@ -55,9 +47,9 @@ with open(p,'w') as f: json.dump(s,f,ensure_ascii=False,indent=2);f.write('\n')
 PYCONFIG
 fi
 if [ "$PHONEME_TARGET" = mini ]; then
- readelf=$("$cc" "${compiler_flags[@]}" -print-prog-name=readelf)
+ sed -i 's/^mini=false$/mini=true/' "$pkg/launch.sh" "$pkg/self-test.sh"
  strip=$("$cc" "${compiler_flags[@]}" -print-prog-name=strip)
- python3 "$root/scripts/package-mini-libs.py" "$sysroot" "$pkg" "$libdir" "$readelf" "$strip"
+ "$strip" --strip-unneeded "$pkg/bin/runMidlet" "$pkg/bin/cldc_vm" "$pkg/bin/phoneme-"*
 fi
 chmod +x "$pkg/launch.sh" "$pkg/self-test.sh" "$pkg/bin/"*
 tar --exclude="$package_name/inbox" --exclude="$package_name/trash" --exclude="$package_name/data/*" \

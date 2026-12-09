@@ -2,7 +2,7 @@
 
 ## 安装和使用
 
-从下文的构建输出中选一个 Flip 安装包，将压缩包内的同名目录内容复制到 SD 卡的 `App/phoneME/`（掌机上为 `/media/sdcard1/App/phoneME`）。从系统 App 菜单选择 phoneME。更新时保留 `games/`、`userdata/`、`data/`、`launcher.ini` 和自备的 `MiSans-Normal.ttf`。
+从下文的构建输出中选一个 Flip 安装包，将压缩包内的同名目录内容复制到 SD 卡的 `App/phoneME/`（掌机上为 `/media/sdcard1/App/phoneME`）。从系统 App 菜单选择 **java模拟器**。更新时保留 `games/`、`userdata/`、`data/`、`launcher.ini` 和自备的 `MiSans-Normal.ttf`。
 
 将 JAR 放到 `games/` 或其子目录。有 JAD 时放在 JAR 同目录，使用相同的文件主名，或在 JAD 的 `MIDlet-Jar-URL` 中填写本地 JAR 文件名。启动器采用 640×480 逻辑界面，列表显示图标和游戏名称，右侧详情显示 JAR 文件名。方向键移动，A 打开目录或启动，B 返回，X 打开游戏配置，L/R 翻页，Select 刷新目录。按 Menu/Guide 打开帮助，可切换中英文并同步游戏的 `microedition.locale`。默认简体中文。
 
@@ -22,7 +22,7 @@ VM 屏幕提交默认限制为 60 FPS，避免《都市摩天楼》等游戏的 
 
 JSR-184 和 MascotCapsule V3 分别由 `phoneme-m3g` 和 `phoneme-micro3d` 处理。两者直接链接 `libmali.so`（运行时 SONAME 为 `libmali.so.1`）。EGL 使用 DRM 设备创建 `gbm_device`，通过 `eglGetPlatformDisplayEXT(EGL_PLATFORM_GBM_KHR, gbm_device, NULL)` 获取显示连接。子进程离屏渲染，像素交回 VM 与 2D 内容合成。
 
-`device.sh` 是 Flip 专用启动配置，`launch.sh` 与 `self-test.sh` 自动读取它：SDL2 使用 KMSDRM、OpenGL ES 2 渲染器及系统 `/usr/lib/libmali.so`。不替换系统驱动。M3G 的旧版数学实现使用兼容编译选项 `-fno-strict-aliasing -ffp-contract=off`，避免新工具链下的别名与浮点优化改变结果。默认 3D DRM 节点为 `/dev/dri/card0`，失败后尝试 `/dev/dri/renderD128`，可通过 `PHONEME_DRM_DEVICE` 指定。
+SDL2 的运行环境由 Flip 系统提供。3D 子进程通过 KMS/DRM 和 GBM 使用系统的 Mali 驱动。M3G 的旧版数学实现使用兼容编译选项 `-fno-strict-aliasing -ffp-contract=off`，避免新工具链下的别名与浮点优化改变结果。默认 3D DRM 节点为 `/dev/dri/card0`，失败后尝试 `/dev/dri/renderD128`，可通过 `PHONEME_DRM_DEVICE` 指定。
 
 从 SSH 直接启动时，原生 MainUI 可能正独占 ALSA。从 App 菜单启动时系统会释放音频，程序退出后恢复 MainUI。
 
@@ -55,7 +55,7 @@ JSR-184 和 MascotCapsule V3 分别由 `phoneme-m3g` 和 `phoneme-micro3d` 处�
   --graphics-include /opt/flip-sdk/include
 ```
 
-设备库需包含可链接的 AArch64 `libmali.so`、SDL2、SDL2_ttf、SDL2_image、zlib 及它们的链接依赖。SDL2 系列与 zlib 可用 SONAME 文件或单一完整版本文件。准备与驱动匹配的 EGL/GLES 头文件及 `gbm.h`。也可使用 `AARCH64_CC`、`AARCH64_CXX`、`PHONEME_LIB_DIR`、`SDL2_INCLUDE` 环境变量。
+设备库需包含可链接的 AArch64 `libmali.so`、SDL2、SDL2_ttf、SDL2_image、zlib 及它们的链接依赖。SDL2 系列与 zlib 可用 SONAME 文件或单一完整版本文件。准备与驱动匹配的 EGL/GLES 头文件及 `gbm.h`。也可使用 `AARCH64_CC`、`AARCH64_CXX`、`PHONEME_LIB_DIR`、`SDL2_INCLUDE` 环境变量。运行时由掌机系统提供共享库。覆盖安装时请删除旧版在应用 `lib/` 内留下的 `.so` 和 `.so.*` 文件。
 
 ### VM 模式和输出
 

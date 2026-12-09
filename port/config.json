@@ -1,6 +1,6 @@
 {
   "package": "org.phoneme.trimui",
-  "label": "phoneME",
+  "label": "java模拟器",
   "icon": "icon.png",
   "iconsel": "icon.png",
   "launch": "launch.sh",

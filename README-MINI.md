@@ -4,11 +4,11 @@ Miyoo Mini 版本使用 ARM32 CLDC 1.1 / MIDP 2.0 核心。实机已确认启动
 
 ## 安装
 
-从下文的构建输出中选一个 Mini ZIP 包并解压到 SD 卡根目录。包内包含 `App/phoneME` 与可选的 `App/phoneME-Test`（自检入口）。使用同名 TAR 包时，将压缩包内的同名目录内容复制到 SD 卡的 `App/phoneME/`。程序根据 `launch.sh` 所在目录定位。在系统 App 菜单中打开 phoneME。
+从下文的构建输出中选一个 Mini ZIP 包并解压到 SD 卡根目录。包内包含 `App/phoneME` 与可选的 `App/phoneME-Test`（自检入口）。使用同名 TAR 包时，将压缩包内的同名目录内容复制到 SD 卡的 `App/phoneME/`。程序根据 `launch.sh` 所在目录定位。在系统 App 菜单中打开 **java模拟器**。
 
-**使用掌机已经安装、能正常显示的特制 SDL2。安装包不包含 SDK 中只有 dummy 视频驱动的 libSDL2。** 继续调用 `SDL_CreateRenderer(..., SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC)`，创建失败时才尝试 SDL 软件 renderer。Mini 的设备启动配置会搜索 `/customer/lib`、`/config/lib`、`/usr/miyoo/lib` 与 `/usr/lib`。
+**使用掌机已经安装、能正常显示的特制 SDL2。安装包不包含 SDK 中只有 dummy 视频驱动的 libSDL2。** 系统负责设置固件库的搜索路径。前端调用 `SDL_CreateRenderer(..., SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC)`，创建失败时尝试 SDL 软件渲染器。
 
-更新已有安装时保留 `games/`、`userdata/`、`data/`、`launcher.ini` 和自备的 `MiSans-Normal.ttf`。覆盖安装后可以删除旧版留下的 `App/phoneME/lib/3d/` 以释放空间。首次安装可使用包内中文字体，也可将自己的 MiSans 字体放到 phoneME 根目录。
+更新已有安装时保留 `games/`、`userdata/`、`data/`、`launcher.ini` 和自备的 `MiSans-Normal.ttf`。覆盖安装时请删除旧版在应用 `lib/` 内留下的 `.so` 和 `.so.*` 文件，包括 `lib/3d/` 内的旧库。首次安装可使用包内中文字体，也可将自己的 MiSans 字体放到 phoneME 根目录。
 
 ## 操作
 
@@ -49,7 +49,7 @@ Mini 启动器在内存中的 SDL 软件 renderer 上合成界面，再用单张
 
 Mini 的 SwiftShader 4.1.0.7 会把部分无纹理的 GLES 1.1 网格画黑。M3G 在识别到该版本时，用一张缓存的白色纹理调制无纹理网格，保留顶点颜色。原有无纹理颜色、深度和贴图断言已在实机通过。
 
-`device.sh` 配置 Mini 的固件库路径。工作区的 `mini-libs/` 是实机库的副本。默认 3D 后端使用固件提供的 `libEGL.so.1`、`libGLESv1_CM.so.1` 和 `libGLESv2.so.2`。游戏日志中的 `M3G GLES renderer=` 和 `MICRO3D GLES renderer=` 会记录实际后端。游戏默认堆为 32 MB，可通过 `PHONEME_HEAP_MB` 调整。
+工作区的 `mini-libs/` 是实机库的副本。默认 3D 后端使用固件提供的 `libEGL.so.1`、`libGLESv1_CM.so.1` 和 `libGLESv2.so.2`。游戏日志中的 `M3G GLES renderer=` 和 `MICRO3D GLES renderer=` 会记录实际后端。游戏默认堆为 32 MB，可通过 `PHONEME_HEAP_MB` 调整。
 
 VM 屏幕提交默认限制为 60 FPS。可在 `launcher.ini` 设置 `frame_limit=30`，或设为 `0` 关闭；环境变量 `PHONEME_FPS` 优先。修改后重新进入游戏生效。C 解释器、ARM 汇编解释器和 JIT 共用该机制，绘制慢于目标时不额外等待，离屏 M3G 绘制不受限帧控制。
 
@@ -110,7 +110,7 @@ SDK 不在默认位置时可执行以下命令，将路径替换为实际位置�
   --sysroot /opt/mini-sdk/arm-buildroot-linux-gnueabihf/sysroot
 ```
 
-可用 `--cc`、`--cxx` 指定编译器文件，另用 `--lib-dir` 和头文件参数指定依赖。也支持 `MINI_CC`、`MINI_CXX`、`MINI_SYSROOT`、`PHONEME_LIB_DIR` 和 `SDL2_INCLUDE`。SDK 提供 SDL2、SDL2_ttf、SDL2_image、zlib 及 EGL/GLES 的链接和开发文件。安装包提供 SDL2_ttf、SDL2_image、zlib 和它们所需的 SDK 依赖。打包使用所选 GCC 配套的 readelf 和 strip，并优先从 `--lib-dir` 查找这些运行库。
+可用 `--cc`、`--cxx` 指定编译器文件，另用 `--lib-dir` 和头文件参数指定依赖。也支持 `MINI_CC`、`MINI_CXX`、`MINI_SYSROOT`、`PHONEME_LIB_DIR` 和 `SDL2_INCLUDE`。SDK 提供 SDL2、SDL2_ttf、SDL2_image、zlib 及 EGL/GLES 的链接和开发文件。运行时由掌机系统提供共享库。
 
 ### VM 模式和输出
 
@@ -124,4 +124,4 @@ SDK 不在默认位置时可执行以下命令，将路径替换为实际位置�
 
 共用核心输出路径见 [VM 模式和输出](README-TRIMUI.md#vm-模式和输出)。可用 `--reuse-vm` 复用对应模式的已有核心。加 `--no-package` 可跳过测试 JAR 和打包。
 
-打包的 SDK 运行库及校验值见 `legal/MINI-SDK-LIBRARIES.txt`。其余授权和功能说明见安装包的 `README-COMMON.md`。
+授权和功能说明见安装包的 `README-COMMON.md`。
